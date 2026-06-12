@@ -38,10 +38,15 @@
     --card: #ffffff;
     --card-hover: #f5f6fc;
     --border: #c8ccd8;
+    --accent: #00b87a;
+    --accent2: #009060;
+    --accent-glow: rgba(0,184,122,0.15);
+    --accent-dim: rgba(0,184,122,0.08);
     --text: #2a2d3e;
-    --text-muted: #6b6e85;
+    --text-muted: #5a5d72;
     --text-heading: #0d0e14;
   }
+  body { color-scheme: light; }
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
