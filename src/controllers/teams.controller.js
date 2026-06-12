@@ -54,7 +54,7 @@ export async function getTeamRoster(req, res, next) {
   try {
     const id = Number(req.params.id);
     const rows = await prisma.$queryRawUnsafe('CALL pr_team_roster(?)', id);
-    res.json(rows[0]);
+    res.json(Array.isArray(rows?.[0]) ? rows[0] : rows);
   } catch (err) { next(err); }
 }
 
@@ -62,6 +62,7 @@ export async function getTeamStats(req, res, next) {
   try {
     const id = Number(req.params.id);
     const rows = await prisma.$queryRawUnsafe('CALL pr_team_statistics(?)', id);
-    res.json(rows[0]);
+    const data = Array.isArray(rows?.[0]) ? rows[0] : rows;
+    res.json(Array.isArray(data) ? data[0] ?? null : data);
   } catch (err) { next(err); }
 }
