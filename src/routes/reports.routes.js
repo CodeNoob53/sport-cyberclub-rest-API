@@ -18,7 +18,7 @@ const router = Router();
  *     summary: Team standings (vw_team_standings)
  *     parameters:
  *       - in: query
- *         name: tournament_id
+ *         name: team_id
  *         schema: { type: integer }
  *     responses:
  *       200:

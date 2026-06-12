@@ -2,10 +2,10 @@ import prisma from '../../db.js';
 
 export async function getStandings(req, res, next) {
   try {
-    const { tournament_id } = req.query;
+    const { team_id } = req.query;
     let rows;
-    if (tournament_id) {
-      rows = await prisma.$queryRaw`SELECT * FROM vw_team_standings WHERE tournament_id = ${Number(tournament_id)}`;
+    if (team_id) {
+      rows = await prisma.$queryRaw`SELECT * FROM vw_team_standings WHERE team_id = ${Number(team_id)}`;
     } else {
       rows = await prisma.$queryRaw`SELECT * FROM vw_team_standings`;
     }
@@ -15,10 +15,10 @@ export async function getStandings(req, res, next) {
 
 export async function getMatchResults(req, res, next) {
   try {
-    const { tournament_id, limit = 50 } = req.query;
+    const { tournament, limit = 50 } = req.query;
     let rows;
-    if (tournament_id) {
-      rows = await prisma.$queryRaw`SELECT * FROM vw_match_results WHERE tournament_id = ${Number(tournament_id)} LIMIT ${Number(limit)}`;
+    if (tournament) {
+      rows = await prisma.$queryRaw`SELECT * FROM vw_match_results WHERE tournament LIKE ${'%' + tournament + '%'} LIMIT ${Number(limit)}`;
     } else {
       rows = await prisma.$queryRaw`SELECT * FROM vw_match_results LIMIT ${Number(limit)}`;
     }
@@ -28,10 +28,10 @@ export async function getMatchResults(req, res, next) {
 
 export async function getAchievements(req, res, next) {
   try {
-    const { organization_id } = req.query;
+    const { team_id } = req.query;
     let rows;
-    if (organization_id) {
-      rows = await prisma.$queryRaw`SELECT * FROM vw_team_achievements WHERE organization_id = ${Number(organization_id)}`;
+    if (team_id) {
+      rows = await prisma.$queryRaw`SELECT * FROM vw_team_achievements WHERE team_id = ${Number(team_id)}`;
     } else {
       rows = await prisma.$queryRaw`SELECT * FROM vw_team_achievements`;
     }
@@ -41,10 +41,10 @@ export async function getAchievements(req, res, next) {
 
 export async function getKda(req, res, next) {
   try {
-    const { team_id, limit = 50 } = req.query;
+    const { player_id, limit = 50 } = req.query;
     let rows;
-    if (team_id) {
-      rows = await prisma.$queryRaw`SELECT * FROM match_players WHERE team_id = ${Number(team_id)} LIMIT ${Number(limit)}`;
+    if (player_id) {
+      rows = await prisma.$queryRaw`SELECT * FROM match_players WHERE player_id = ${Number(player_id)} LIMIT ${Number(limit)}`;
     } else {
       rows = await prisma.$queryRaw`SELECT * FROM match_players LIMIT ${Number(limit)}`;
     }
