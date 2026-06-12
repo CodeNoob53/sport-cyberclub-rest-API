@@ -3,6 +3,10 @@ import { statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 12, name: '', status: '' };
 
+function teamInitials(name) {
+  return (name || '?').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+
 export async function renderTeams(container) {
   container.innerHTML = `
     <div class="filter-bar">
@@ -43,35 +47,32 @@ async function loadTeams(container) {
     if (!data.data.length) {
       tc.innerHTML = '<div class="empty">Команд не знайдено</div>';
     } else {
-      tc.innerHTML = `
-        <div class="table-wrapper">
-          <table>
-            <thead><tr>
-              <th>ID</th><th>Назва</th><th>Організація</th><th>Дисципліна</th>
-              <th>Тип</th><th>Статус</th><th>Дії</th>
-            </tr></thead>
-            <tbody>
-              ${data.data.map(t => `
-                <tr>
-                  <td>${t.team_id}</td>
-                  <td style="font-weight:600;color:var(--text-heading)">${esc(t.name)}</td>
-                  <td>${esc(t.organizations?.name||t.organization_id)}</td>
-                  <td>${esc(t.disciplines?.name||t.discipline_id)}</td>
-                  <td><span class="badge badge-blue">${t.team_type}</span></td>
-                  <td>${statusBadge(t.status)}</td>
-                  <td style="display:flex;gap:4px">
-                    <button class="btn btn-outline btn-xs" data-action="roster" data-id="${t.team_id}">Склад</button>
-                    <button class="btn btn-outline btn-xs" data-action="stats" data-id="${t.team_id}">Стат.</button>
-                    <button class="btn btn-xs btn-outline" data-action="edit" data-team='${JSON.stringify({...t,disciplines:undefined,organizations:undefined})}'>&#9998;</button>
-                    <button class="btn btn-xs btn-danger" data-action="delete" data-id="${t.team_id}" data-name="${esc(t.name)}">&#10005;</button>
-                  </td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>`;
+      tc.innerHTML = `<div class="card-grid">
+        ${data.data.map(t => `
+          <div class="team-card" data-id="${t.team_id}">
+            <div class="team-card-header">
+              <div class="team-avatar">${teamInitials(t.name)}</div>
+              <div class="team-card-info">
+                <div class="team-name">${esc(t.name)}</div>
+                <div class="team-org">${esc(t.organizations?.name || 'Org #' + t.organization_id)}</div>
+              </div>
+            </div>
+            <div class="team-card-meta">
+              <span class="badge badge-blue">${esc(t.disciplines?.name || 'Disc #' + t.discipline_id)}</span>
+              <span class="badge badge-gray">${t.team_type}</span>
+              ${statusBadge(t.status)}
+            </div>
+            <div class="team-card-actions">
+              <button class="btn btn-outline btn-xs" data-action="roster" data-id="${t.team_id}">Склад</button>
+              <button class="btn btn-outline btn-xs" data-action="stats" data-id="${t.team_id}">Стат.</button>
+              <button class="btn btn-xs btn-outline" data-action="edit" data-team='${JSON.stringify({...t,disciplines:undefined,organizations:undefined})}'>&#9998;</button>
+              <button class="btn btn-xs btn-danger" data-action="delete" data-id="${t.team_id}" data-name="${esc(t.name)}">&#10005;</button>
+            </div>
+          </div>`).join('')}
+      </div>`;
 
       tc.querySelectorAll('[data-action]').forEach(btn => {
-        btn.onclick = () => handleTeamAction(btn, container);
+        btn.onclick = e => { e.stopPropagation(); handleTeamAction(btn, container); };
       });
     }
 
