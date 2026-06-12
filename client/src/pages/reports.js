@@ -90,7 +90,10 @@ async function renderStandings(el) {
 
   // Chart: win rate
   const labels = rows.slice(0,12).map(r=>esc(r.team_name||r.name||String(r.team_id||r.participant_id)));
-  const winRates = rows.slice(0,12).map(r=>Number(r.win_rate||r.wins||0));
+  const winRates = rows.slice(0,12).map(r => {
+    const w = Number(r.wins || 0), l = Number(r.losses || 0);
+    return (w + l) ? Number(((w / (w + l)) * 100).toFixed(1)) : 0;
+  });
   const prizes = rows.slice(0,12).map(r=>Number(r.prize_earned||r.total_prize||0));
 
   charts.winRate = new Chart(document.getElementById('chartWinRate'), {
