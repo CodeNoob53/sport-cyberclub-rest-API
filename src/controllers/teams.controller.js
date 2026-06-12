@@ -54,7 +54,16 @@ export async function getTeamRoster(req, res, next) {
   try {
     const id = Number(req.params.id);
     const rows = await prisma.$queryRawUnsafe('CALL pr_team_roster(?)', id);
-    res.json(Array.isArray(rows?.[0]) ? rows[0] : rows);
+    const raw = Array.isArray(rows?.[0]) ? rows[0] : rows;
+    const mapped = raw.map(r => ({
+      player_id:     r.player_id   ?? r.f0,
+      full_name:     r.full_name   ?? r.f1,
+      nickname:      r.nickname    ?? r.f2,
+      role:          r.role        ?? r.f3,
+      roster_status: r.roster_status ?? r.f4,
+      rating:        r.rating      ?? r.f5,
+    }));
+    res.json(mapped);
   } catch (err) { next(err); }
 }
 
@@ -62,7 +71,16 @@ export async function getTeamStats(req, res, next) {
   try {
     const id = Number(req.params.id);
     const rows = await prisma.$queryRawUnsafe('CALL pr_team_statistics(?)', id);
-    const data = Array.isArray(rows?.[0]) ? rows[0] : rows;
-    res.json(Array.isArray(data) ? data[0] ?? null : data);
+    const raw = Array.isArray(rows?.[0]) ? rows[0] : rows;
+    const obj = Array.isArray(raw) ? raw[0] ?? null : raw;
+    if (!obj) return res.json(null);
+    const mapped = {
+      team_id:       obj.team_id      ?? obj.f0,
+      team_name:     obj.team_name    ?? obj.f1,
+      wins:          obj.wins         ?? obj.f2,
+      losses:        obj.losses       ?? obj.f3,
+      draws:         obj.draws        ?? obj.f4,
+    };
+    res.json(mapped);
   } catch (err) { next(err); }
 }

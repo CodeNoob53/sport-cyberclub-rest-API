@@ -98,13 +98,16 @@ async function handleTeamAction(btn, container) {
     } catch (e) { showToast(e.message, true); }
   } else if (action === 'stats') {
     try {
-      const rows = await api(`/teams/${id}/stats`);
+      const data = await api(`/teams/${id}/stats`);
+      const s = data || {};
       openModal(`
         <div class="modal-title">Статистика команди #${id}</div>
-        <div class="table-wrapper"><table>
-          <thead><tr>${Object.keys(rows[0]||{}).map(k=>`<th>${k}</th>`).join('')}</tr></thead>
-          <tbody>${(rows||[]).map(r=>`<tr>${Object.values(r).map(v=>`<td>${v??'—'}</td>`).join('')}</tr>`).join('') || '<tr><td class="empty">Немає даних</td></tr>'}</tbody>
-        </table></div>`);
+        <div class="stats-grid">
+          <div class="stat-tile"><div class="value">${s.team_name ?? '—'}</div><div class="label">Назва</div></div>
+          <div class="stat-tile"><div class="value">${s.wins ?? '—'}</div><div class="label">Перемоги</div></div>
+          <div class="stat-tile"><div class="value">${s.losses ?? '—'}</div><div class="label">Поразки</div></div>
+          <div class="stat-tile"><div class="value">${s.draws ?? '—'}</div><div class="label">Нічиї</div></div>
+        </div>`);
     } catch (e) { showToast(e.message, true); }
   } else if (action === 'edit') {
     showTeamForm(JSON.parse(btn.dataset.team), container);
