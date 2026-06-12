@@ -25,9 +25,23 @@
   --transition: 0.2s ease;
 
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: clamp(13px, 1vw + 0.5rem, 15px);
   color: var(--text);
   background: var(--bg);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f0f2f8;
+    --bg2: #e4e7f0;
+    --bg3: #d8dbe8;
+    --card: #ffffff;
+    --card-hover: #f5f6fc;
+    --border: #c8ccd8;
+    --text: #2a2d3e;
+    --text-muted: #6b6e85;
+    --text-heading: #0d0e14;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -201,6 +215,75 @@ body { min-height: 100svh; overflow-x: hidden; }
   font-size: 11px;
   font-weight: 700;
   font-family: 'Rubik', sans-serif;
+}
+
+/* ── Team card ── */
+.team-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+}
+.team-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+.team-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.team-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  background: var(--bg3);
+  border: 2px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Rubik', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.team-card-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.team-name {
+  font-family: 'Rubik', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.team-org { font-size: 12px; color: var(--text-muted); }
+
+.team-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.team-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
 }
 
 /* ── Stat tiles ── */
