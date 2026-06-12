@@ -93,19 +93,28 @@ SPA без фреймворків — зібраний Vite і роздаєть�
 
 ## Встановлення
 
-```bash
+**PowerShell (Windows):**
+```powershell
 # 1. Залежності бекенду
 npm install
 
 # 2. Змінні середовища
-cp .env.example .env
+copy .env.example .env
 # Заповніть DATABASE_URL і ROLE_*_PASS (паролі з db/04_access_rights.sql)
 
 # 3. Introspect БД → Prisma Client
 npm run db:pull
 npm run db:generate
 
-# 4. Залежності фронтенду
+# 4. Залежності фронтенду  (з кореня проекту app\)
+cd client; npm install; cd ..
+```
+
+**bash / macOS / Linux:**
+```bash
+npm install
+cp .env.example .env
+npm run db:pull && npm run db:generate
 cd client && npm install && cd ..
 ```
 
@@ -115,18 +124,32 @@ cd client && npm install && cd ..
 
 ### Розробка
 
-```bash
+**PowerShell (Windows):**
+```powershell
 # Термінал 1 — бекенд (з --watch)
 npm run dev
 
 # Термінал 2 — Vite dev server (порт 5173, проксі /api → 3000)
-cd client && npx vite
+cd client; npx vite
+```
+
+**bash:**
+```bash
+npm run dev          # термінал 1
+cd client && npx vite  # термінал 2
 ```
 
 Відкрийте `http://localhost:5173`.
 
 ### Продакшн
 
+**PowerShell (Windows):**
+```powershell
+cd client; npm run build; cd ..
+npm start
+```
+
+**bash:**
 ```bash
 cd client && npm run build && cd ..
 npm start
