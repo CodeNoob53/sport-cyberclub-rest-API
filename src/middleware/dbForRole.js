@@ -5,6 +5,8 @@ const ROLE_CREDENTIALS = {
   team_manager: { user: 'esports_team_manager', password: process.env.ROLE_MANAGER_PASS },
   coach: { user: 'esports_coach', password: process.env.ROLE_COACH_PASS },
   analyst: { user: 'esports_analyst', password: process.env.ROLE_ANALYST_PASS },
+  sponsor_manager: { user: 'esports_sponsor_manager', password: process.env.ROLE_SPONSOR_PASS },
+  player: { user: 'esports_player', password: process.env.ROLE_PLAYER_PASS },
   viewer: { user: 'esports_viewer', password: process.env.ROLE_VIEWER_PASS },
 };
 

@@ -14,7 +14,7 @@ const router = Router();
  *         name: role
  *         schema:
  *           type: string
- *           enum: [admin, team_manager, coach, analyst, viewer]
+ *           enum: [admin, team_manager, coach, analyst, sponsor_manager, player, viewer]
  *         description: MySQL role to test
  *     responses:
  *       200:
