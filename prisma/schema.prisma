@@ -1,0 +1,572 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model achievements {
+  achievement_id   Int                   @id @default(autoincrement())
+  organization_id  Int
+  title            String                @db.VarChar(255)
+  category         achievements_category @default(special)
+  achievement_date DateTime              @db.Date
+  notes            String?               @db.VarChar(255)
+  created_at       DateTime              @default(now()) @db.DateTime(0)
+  updated_at       DateTime              @default(now()) @db.DateTime(0)
+  deleted_at       DateTime?             @db.DateTime(0)
+  organizations    organizations         @relation(fields: [organization_id], references: [organization_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_ach_org")
+
+  @@index([organization_id], map: "fk_ach_org")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model coach_profiles {
+  staff_id         Int    @id
+  specialization   String @db.VarChar(100)
+  experience_years Int    @default(0) @db.TinyInt
+  staff            staff  @relation(fields: [staff_id], references: [staff_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_coach_staff")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model disciplines {
+  discipline_id Int           @id @default(autoincrement())
+  name          String        @unique(map: "uq_discipline_name") @db.VarChar(100)
+  genre         String        @db.VarChar(50)
+  platform      String        @db.VarChar(50)
+  max_team_size Int           @default(5) @db.TinyInt
+  created_at    DateTime      @default(now()) @db.DateTime(0)
+  updated_at    DateTime      @default(now()) @db.DateTime(0)
+  deleted_at    DateTime?     @db.DateTime(0)
+  teams         teams[]
+  tournaments   tournaments[]
+}
+
+model equipment {
+  equip_id      Int              @id @default(autoincrement())
+  team_id       Int?
+  name          String           @db.VarChar(255)
+  type          equipment_type
+  brand         String?          @db.VarChar(100)
+  purchase_date DateTime?        @db.Date
+  status        equipment_status @default(active)
+  created_at    DateTime         @default(now()) @db.DateTime(0)
+  updated_at    DateTime         @default(now()) @db.DateTime(0)
+  deleted_at    DateTime?        @db.DateTime(0)
+  teams         teams?           @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_equip_team")
+
+  @@index([team_id], map: "fk_equip_team")
+}
+
+model external_accounts {
+  account_id         Int                @id @default(autoincrement())
+  player_id          Int
+  platform_id        Int
+  external_id        String             @db.VarChar(100)
+  username           String?            @db.VarChar(100)
+  is_primary         Boolean            @default(false)
+  verified_at        DateTime?          @db.DateTime(0)
+  created_at         DateTime           @default(now()) @db.DateTime(0)
+  updated_at         DateTime           @default(now()) @db.DateTime(0)
+  deleted_at         DateTime?          @db.DateTime(0)
+  external_platforms external_platforms @relation(fields: [platform_id], references: [platform_id], onUpdate: NoAction, map: "fk_ea_platform")
+  players            players            @relation(fields: [player_id], references: [player_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_ea_player")
+
+  @@unique([platform_id, external_id], map: "uq_ea_platform_extid")
+  @@index([player_id], map: "fk_ea_player")
+}
+
+model external_platforms {
+  platform_id       Int                 @id @default(autoincrement())
+  name              String              @unique(map: "uq_platform_name") @db.VarChar(80)
+  base_url          String?             @db.VarChar(255)
+  created_at        DateTime            @default(now()) @db.DateTime(0)
+  external_accounts external_accounts[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model match_map_players {
+  match_map_player_id Int         @id @default(autoincrement())
+  map_id              Int
+  match_team_id       Int
+  player_id           Int
+  kills               Int         @default(0) @db.SmallInt
+  deaths              Int         @default(0) @db.SmallInt
+  assists             Int         @default(0) @db.SmallInt
+  rating              Decimal?    @db.Decimal(5, 2)
+  stats_json          Json?
+  created_at          DateTime    @default(now()) @db.DateTime(0)
+  updated_at          DateTime    @default(now()) @db.DateTime(0)
+  deleted_at          DateTime?   @db.DateTime(0)
+  match_maps          match_maps  @relation(fields: [map_id], references: [map_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mmp_map")
+  players             players     @relation(fields: [player_id], references: [player_id], onUpdate: NoAction, map: "fk_mmp_player")
+  match_teams         match_teams @relation(fields: [match_team_id], references: [match_team_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mmp_team")
+
+  @@unique([map_id, player_id], map: "uq_mmp")
+  @@index([player_id], map: "fk_mmp_player")
+  @@index([match_team_id], map: "fk_mmp_team")
+}
+
+model match_map_teams {
+  map_team_id   Int                  @id @default(autoincrement())
+  map_id        Int
+  match_team_id Int
+  side          match_map_teams_side
+  created_at    DateTime             @default(now()) @db.DateTime(0)
+  updated_at    DateTime             @default(now()) @db.DateTime(0)
+  deleted_at    DateTime?            @db.DateTime(0)
+  match_maps    match_maps           @relation(fields: [map_id], references: [map_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mmt_map")
+  match_teams   match_teams          @relation(fields: [match_team_id], references: [match_team_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mmt_team")
+
+  @@unique([map_id, match_team_id], map: "uq_mmt")
+  @@index([match_team_id], map: "fk_mmt_team")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model match_maps {
+  map_id               Int                 @id @default(autoincrement())
+  match_id             Int
+  map_order            Int                 @db.TinyInt
+  map_name             String              @db.VarChar(100)
+  score_a              Int                 @default(0) @db.SmallInt
+  score_b              Int                 @default(0) @db.SmallInt
+  winner_match_team_id Int?
+  created_at           DateTime            @default(now()) @db.DateTime(0)
+  updated_at           DateTime            @default(now()) @db.DateTime(0)
+  deleted_at           DateTime?           @db.DateTime(0)
+  match_map_players    match_map_players[]
+  match_map_teams      match_map_teams[]
+  matches              matches             @relation(fields: [match_id], references: [match_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mm_match")
+  match_teams          match_teams?        @relation(fields: [winner_match_team_id], references: [match_team_id], onUpdate: NoAction, map: "fk_mm_winner")
+  player_awards        player_awards[]
+
+  @@unique([match_id, map_order], map: "uq_match_map")
+  @@index([winner_match_team_id], map: "fk_mm_winner")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model match_teams {
+  match_team_id           Int                     @id @default(autoincrement())
+  match_id                Int
+  participant_id          Int
+  score                   Int                     @default(0) @db.TinyInt
+  result                  match_teams_result?
+  created_at              DateTime                @default(now()) @db.DateTime(0)
+  updated_at              DateTime                @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?               @db.DateTime(0)
+  match_map_players       match_map_players[]
+  match_map_teams         match_map_teams[]
+  match_maps              match_maps[]
+  matches                 matches                 @relation(fields: [match_id], references: [match_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mt_match")
+  tournament_participants tournament_participants @relation(fields: [participant_id], references: [participant_id], onUpdate: NoAction, map: "fk_mt_part")
+
+  @@unique([match_id, participant_id], map: "uq_match_side")
+  @@index([participant_id], map: "fk_mt_part")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model matches {
+  match_id      Int             @id @default(autoincrement())
+  tournament_id Int
+  stage         String          @db.VarChar(50)
+  match_date    DateTime        @db.DateTime(0)
+  best_of       Int             @default(1) @db.TinyInt
+  status        matches_status  @default(completed)
+  created_at    DateTime        @default(now()) @db.DateTime(0)
+  updated_at    DateTime        @default(now()) @db.DateTime(0)
+  deleted_at    DateTime?       @db.DateTime(0)
+  match_maps    match_maps[]
+  match_teams   match_teams[]
+  tournaments   tournaments     @relation(fields: [tournament_id], references: [tournament_id], onUpdate: NoAction, map: "fk_match_tour")
+  player_awards player_awards[]
+
+  @@index([tournament_id], map: "fk_match_tour")
+}
+
+model organizations {
+  organization_id Int            @id @default(autoincrement())
+  name            String         @unique(map: "uq_org_name") @db.VarChar(150)
+  country         String?        @db.VarChar(100)
+  website         String?        @db.VarChar(255)
+  is_own_org      Boolean        @default(false)
+  created_at      DateTime       @default(now()) @db.DateTime(0)
+  updated_at      DateTime       @default(now()) @db.DateTime(0)
+  deleted_at      DateTime?      @db.DateTime(0)
+  achievements    achievements[]
+  teams           teams[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model player_awards {
+  award_id                Int                       @id @default(autoincrement())
+  player_id               Int
+  participant_id          Int?
+  match_id                Int?
+  map_id                  Int?
+  award_type              player_awards_award_type
+  award_scope             player_awards_award_scope @default(tournament)
+  metric_value            Decimal?                  @db.Decimal(8, 2)
+  awarded_at              DateTime                  @db.Date
+  notes                   String?                   @db.VarChar(255)
+  source                  String?                   @db.VarChar(150)
+  external_url            String?                   @db.VarChar(255)
+  is_official             Boolean                   @default(true)
+  created_at              DateTime                  @default(now()) @db.DateTime(0)
+  updated_at              DateTime                  @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?                 @db.DateTime(0)
+  match_maps              match_maps?               @relation(fields: [map_id], references: [map_id], onUpdate: NoAction, map: "fk_pa_map")
+  matches                 matches?                  @relation(fields: [match_id], references: [match_id], onUpdate: NoAction, map: "fk_pa_match")
+  tournament_participants tournament_participants?  @relation(fields: [participant_id], references: [participant_id], onUpdate: NoAction, map: "fk_pa_part")
+  players                 players                   @relation(fields: [player_id], references: [player_id], onUpdate: NoAction, map: "fk_pa_player")
+
+  @@unique([player_id, participant_id, award_type], map: "uq_player_award")
+  @@index([map_id], map: "fk_pa_map")
+  @@index([match_id], map: "fk_pa_match")
+  @@index([participant_id], map: "fk_pa_part")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model player_contracts {
+  contract_id Int                     @id @default(autoincrement())
+  player_id   Int
+  team_id     Int
+  role        String                  @db.VarChar(50)
+  salary      Decimal                 @db.Decimal(10, 2)
+  start_date  DateTime                @db.Date
+  end_date    DateTime?               @db.Date
+  status      player_contracts_status @default(active)
+  created_at  DateTime                @default(now()) @db.DateTime(0)
+  updated_at  DateTime                @default(now()) @db.DateTime(0)
+  deleted_at  DateTime?               @db.DateTime(0)
+  players     players                 @relation(fields: [player_id], references: [player_id], onUpdate: NoAction, map: "fk_pc_player")
+  teams       teams                   @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_pc_team")
+
+  @@index([player_id], map: "fk_pc_player")
+  @@index([team_id], map: "fk_pc_team")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model players {
+  player_id           Int                   @id @default(autoincrement())
+  full_name           String                @db.VarChar(255)
+  nickname            String                @unique(map: "uq_player_nick") @db.VarChar(50)
+  dob                 DateTime?             @db.Date
+  nationality         String?               @db.VarChar(100)
+  rating              Decimal               @default(0.00) @db.Decimal(5, 2)
+  bio                 String?               @db.Text
+  created_at          DateTime              @default(now()) @db.DateTime(0)
+  updated_at          DateTime              @default(now()) @db.DateTime(0)
+  deleted_at          DateTime?             @db.DateTime(0)
+  external_accounts   external_accounts[]
+  match_map_players   match_map_players[]
+  player_awards       player_awards[]
+  player_contracts    player_contracts[]
+  roster_memberships  roster_memberships[]
+  training_attendance training_attendance[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model roster_memberships {
+  membership_id Int                              @id @default(autoincrement())
+  player_id     Int
+  team_id       Int
+  roster_status roster_memberships_roster_status @default(active)
+  start_date    DateTime                         @db.Date
+  end_date      DateTime?                        @db.Date
+  created_at    DateTime                         @default(now()) @db.DateTime(0)
+  updated_at    DateTime                         @default(now()) @db.DateTime(0)
+  deleted_at    DateTime?                        @db.DateTime(0)
+  players       players                          @relation(fields: [player_id], references: [player_id], onUpdate: NoAction, map: "fk_rm_player")
+  teams         teams                            @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_rm_team")
+
+  @@index([player_id], map: "fk_rm_player")
+  @@index([team_id], map: "fk_rm_team")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sponsor_contracts {
+  contract_id Int                      @id @default(autoincrement())
+  sponsor_id  Int
+  team_id     Int
+  amount      Decimal                  @db.Decimal(12, 2)
+  start_date  DateTime                 @db.Date
+  end_date    DateTime                 @db.Date
+  status      sponsor_contracts_status @default(active)
+  created_at  DateTime                 @default(now()) @db.DateTime(0)
+  updated_at  DateTime                 @default(now()) @db.DateTime(0)
+  deleted_at  DateTime?                @db.DateTime(0)
+  sponsors    sponsors                 @relation(fields: [sponsor_id], references: [sponsor_id], onUpdate: NoAction, map: "fk_sc_sponsor")
+  teams       teams                    @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_sc_team")
+
+  @@index([sponsor_id], map: "fk_sc_sponsor")
+  @@index([team_id], map: "fk_sc_team")
+}
+
+model sponsors {
+  sponsor_id        Int                 @id @default(autoincrement())
+  company_name      String              @unique(map: "uq_sponsor_name") @db.VarChar(255)
+  industry          String?             @db.VarChar(100)
+  contact_person    String?             @db.VarChar(255)
+  contact_email     String?             @unique(map: "uq_sponsor_email") @db.VarChar(255)
+  created_at        DateTime            @default(now()) @db.DateTime(0)
+  updated_at        DateTime            @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?           @db.DateTime(0)
+  sponsor_contracts sponsor_contracts[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model staff {
+  staff_id               Int                      @id @default(autoincrement())
+  full_name              String                   @db.VarChar(255)
+  position               String                   @db.VarChar(100)
+  hire_date              DateTime                 @db.Date
+  salary                 Decimal?                 @db.Decimal(10, 2)
+  created_at             DateTime                 @default(now()) @db.DateTime(0)
+  updated_at             DateTime                 @default(now()) @db.DateTime(0)
+  deleted_at             DateTime?                @db.DateTime(0)
+  coach_profiles         coach_profiles?
+  team_staff_assignments team_staff_assignments[]
+  training_sessions      training_sessions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model team_staff_assignments {
+  assignment_id Int       @id @default(autoincrement())
+  team_id       Int
+  staff_id      Int
+  role          String    @db.VarChar(50)
+  start_date    DateTime  @db.Date
+  end_date      DateTime? @db.Date
+  created_at    DateTime  @default(now()) @db.DateTime(0)
+  updated_at    DateTime  @default(now()) @db.DateTime(0)
+  deleted_at    DateTime? @db.DateTime(0)
+  staff         staff     @relation(fields: [staff_id], references: [staff_id], onUpdate: NoAction, map: "fk_tsa_staff")
+  teams         teams     @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_tsa_team")
+
+  @@index([staff_id], map: "fk_tsa_staff")
+  @@index([team_id], map: "fk_tsa_team")
+}
+
+model teams {
+  team_id                 Int                       @id @default(autoincrement())
+  organization_id         Int
+  discipline_id           Int
+  name                    String                    @db.VarChar(100)
+  team_type               teams_team_type           @default(main)
+  founded_date            DateTime?                 @db.Date
+  status                  teams_status              @default(active)
+  created_at              DateTime                  @default(now()) @db.DateTime(0)
+  updated_at              DateTime                  @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?                 @db.DateTime(0)
+  equipment               equipment[]
+  player_contracts        player_contracts[]
+  roster_memberships      roster_memberships[]
+  sponsor_contracts       sponsor_contracts[]
+  team_staff_assignments  team_staff_assignments[]
+  disciplines             disciplines               @relation(fields: [discipline_id], references: [discipline_id], map: "fk_team_disc")
+  organizations           organizations             @relation(fields: [organization_id], references: [organization_id], map: "fk_team_org")
+  tournament_participants tournament_participants[]
+  training_sessions       training_sessions[]
+
+  @@unique([name, discipline_id], map: "uq_team_name_disc")
+  @@index([discipline_id], map: "fk_team_disc")
+  @@index([organization_id], map: "fk_team_org")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tournament_participants {
+  participant_id     Int                            @id @default(autoincrement())
+  tournament_id      Int
+  team_id            Int
+  seed               Int?                           @db.TinyInt
+  status             tournament_participants_status @default(confirmed)
+  created_at         DateTime                       @default(now()) @db.DateTime(0)
+  updated_at         DateTime                       @default(now()) @db.DateTime(0)
+  deleted_at         DateTime?                      @db.DateTime(0)
+  match_teams        match_teams[]
+  player_awards      player_awards[]
+  teams              teams                          @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_tp_team")
+  tournaments        tournaments                    @relation(fields: [tournament_id], references: [tournament_id], onUpdate: NoAction, map: "fk_tp_tour")
+  tournament_results tournament_results?
+
+  @@unique([tournament_id, team_id], map: "uq_participant")
+  @@index([team_id], map: "fk_tp_team")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tournament_results {
+  result_id               Int                     @id @default(autoincrement())
+  participant_id          Int                     @unique(map: "uq_result_participant")
+  final_place             Int                     @db.SmallInt
+  prize_earned            Decimal                 @default(0.00) @db.Decimal(12, 2)
+  created_at              DateTime                @default(now()) @db.DateTime(0)
+  updated_at              DateTime                @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?               @db.DateTime(0)
+  tournament_participants tournament_participants @relation(fields: [participant_id], references: [participant_id], onUpdate: NoAction, map: "fk_tr_part")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tournaments {
+  tournament_id           Int                       @id @default(autoincrement())
+  discipline_id           Int
+  name                    String                    @db.VarChar(255)
+  start_date              DateTime                  @db.Date
+  end_date                DateTime                  @db.Date
+  prize_pool              Decimal                   @default(0.00) @db.Decimal(12, 2)
+  format                  tournaments_format
+  organizer               String?                   @db.VarChar(255)
+  created_at              DateTime                  @default(now()) @db.DateTime(0)
+  updated_at              DateTime                  @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?                 @db.DateTime(0)
+  matches                 matches[]
+  tournament_participants tournament_participants[]
+  disciplines             disciplines               @relation(fields: [discipline_id], references: [discipline_id], onUpdate: NoAction, map: "fk_tour_disc")
+
+  @@index([discipline_id], map: "fk_tour_disc")
+}
+
+model training_attendance {
+  session_id        Int
+  player_id         Int
+  status            training_attendance_status @default(present)
+  players           players                    @relation(fields: [player_id], references: [player_id], onUpdate: NoAction, map: "fk_ta_player")
+  training_sessions training_sessions          @relation(fields: [session_id], references: [session_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_ta_session")
+
+  @@id([session_id, player_id])
+  @@index([player_id], map: "fk_ta_player")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model training_sessions {
+  session_id          Int                   @id @default(autoincrement())
+  team_id             Int
+  staff_id            Int
+  session_date        DateTime              @db.DateTime(0)
+  duration_minutes    Int                   @db.SmallInt
+  focus               String?               @db.VarChar(255)
+  notes               String?               @db.Text
+  created_at          DateTime              @default(now()) @db.DateTime(0)
+  updated_at          DateTime              @default(now()) @db.DateTime(0)
+  deleted_at          DateTime?             @db.DateTime(0)
+  training_attendance training_attendance[]
+  staff               staff                 @relation(fields: [staff_id], references: [staff_id], onUpdate: NoAction, map: "fk_ts_staff")
+  teams               teams                 @relation(fields: [team_id], references: [team_id], onUpdate: NoAction, map: "fk_ts_team")
+
+  @@index([staff_id], map: "fk_ts_staff")
+  @@index([team_id], map: "fk_ts_team")
+}
+
+enum training_attendance_status {
+  present
+  absent
+  excused
+}
+
+enum achievements_category {
+  brand
+  community
+  special
+  other
+}
+
+enum equipment_type {
+  pc
+  monitor
+  headset
+  keyboard
+  mouse
+  other
+}
+
+enum match_map_teams_side {
+  a
+  b
+}
+
+enum roster_memberships_roster_status {
+  active
+  substitute
+  benched
+  inactive
+  stand_in
+  loan
+  tryout
+}
+
+enum match_teams_result {
+  win
+  loss
+  draw
+}
+
+enum teams_team_type {
+  main
+  academy
+  youth
+  female
+  opponent
+}
+
+enum tournament_participants_status {
+  registered
+  confirmed
+  withdrawn
+  disqualified
+}
+
+enum matches_status {
+  scheduled
+  completed
+  cancelled
+}
+
+enum player_awards_award_type {
+  mvp
+  top_fragger
+  clutcher
+  best_kda
+  most_assists
+  season_mvp
+  rookie
+}
+
+enum equipment_status {
+  active
+  repair
+  decommissioned
+}
+
+enum player_awards_award_scope {
+  map
+  match
+  tournament
+  season
+  career
+}
+
+enum sponsor_contracts_status {
+  active
+  expired
+  terminated
+}
+
+enum teams_status {
+  active
+  inactive
+  disbanded
+}
+
+enum tournaments_format {
+  single_elim
+  double_elim
+  round_robin
+  swiss
+}
+
+enum player_contracts_status {
+  active
+  expired
+  terminated
+}
