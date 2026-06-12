@@ -48,7 +48,8 @@ export async function deleteDiscipline(req, res, next) {
 export async function getTopPlayersByDiscipline(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const rows = await prisma.$queryRawUnsafe('CALL pr_top_players_by_discipline(?)', id);
-    res.json(rows[0]);
+    const limit = Number(req.query.limit) || 10;
+    const rows = await prisma.$queryRawUnsafe('CALL pr_top_players_by_discipline(?, ?)', id, limit);
+    res.json(Array.isArray(rows?.[0]) ? rows[0] : rows);
   } catch (err) { next(err); }
 }
