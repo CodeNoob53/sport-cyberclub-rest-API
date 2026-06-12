@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { celebrate, Joi, Segments } from 'celebrate';
+import { celebrate, Segments } from 'celebrate';
 import { listPlayers, getPlayer, createPlayer, updatePlayer, deletePlayer } from '../controllers/players.controller.js';
 import { createPlayerSchema, updatePlayerSchema, listPlayersSchema } from '../validation/players.js';
 
