@@ -27,12 +27,18 @@ export async function getTraining(req, res, next) {
 export async function scheduleTraining(req, res, next) {
   try {
     const { team_id, staff_id, session_date, duration_minutes, focus, notes } = req.body;
-    const rows = await prisma.$queryRawUnsafe(
-      'CALL pr_schedule_training(?, ?, ?, ?, ?, ?)',
+    await prisma.$queryRawUnsafe(
+      'CALL pr_schedule_training(?, ?, ?, ?, ?)',
       Number(team_id), Number(staff_id), new Date(session_date), Number(duration_minutes),
-      focus || null, notes || null
+      focus || null
     );
-    res.status(201).json({ message: 'Training scheduled', data: rows[0] });
+    if (notes) {
+      await prisma.$executeRawUnsafe(
+        'UPDATE training_sessions SET notes = ? WHERE team_id = ? AND staff_id = ? ORDER BY session_id DESC LIMIT 1',
+        notes, Number(team_id), Number(staff_id)
+      );
+    }
+    res.status(201).json({ message: 'Training scheduled' });
   } catch (err) { next(err); }
 }
 
