@@ -8,38 +8,39 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/src/style.css" />
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   </head>
   <body>
     <div id="app">
       <nav class="sidebar">
         <div class="sidebar-logo">
-          <span class="logo-icon">&#9889;</span>
+          <i data-lucide="zap" class="logo-icon" style="width:22px;height:22px;color:var(--accent)"></i>
           <span class="logo-text">Veles<span class="accent">ESC</span></span>
         </div>
         <ul class="nav-links">
           <li><a href="#" data-page="dashboard" class="nav-link active">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            Дашборд
+            <i data-lucide="layout-dashboard" class="nav-icon"></i>
+            <span>Дашборд</span>
           </a></li>
           <li><a href="#" data-page="players" class="nav-link">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            Гравці
+            <i data-lucide="users" class="nav-icon"></i>
+            <span>Гравці</span>
           </a></li>
           <li><a href="#" data-page="teams" class="nav-link">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            Команди
+            <i data-lucide="shield" class="nav-icon"></i>
+            <span>Команди</span>
           </a></li>
           <li><a href="#" data-page="matches" class="nav-link">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            Матчі
+            <i data-lucide="swords" class="nav-icon"></i>
+            <span>Матчі</span>
           </a></li>
           <li><a href="#" data-page="tournaments" class="nav-link">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
-            Турніри
+            <i data-lucide="trophy" class="nav-icon"></i>
+            <span>Турніри</span>
           </a></li>
           <li><a href="#" data-page="reports" class="nav-link">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-            Звіти
+            <i data-lucide="bar-chart-3" class="nav-icon"></i>
+            <span>Звіти</span>
           </a></li>
         </ul>
       </nav>
@@ -66,5 +67,6 @@
     <div id="toast" class="toast hidden"></div>
 
     <script type="module" src="/src/main.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
   </body>
 </html>
