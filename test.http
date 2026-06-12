@@ -1,0 +1,205 @@
+### Base URL
+@base = http://localhost:3000/api
+
+### ─── PLAYERS ───────────────────────────────────────────────────────────────
+
+### List players (pagination + filter)
+GET {{base}}/players?page=1&limit=5&sort=rating&order=desc
+
+### List players by nickname search
+GET {{base}}/players?nickname=ghost&limit=10
+
+### Get player by ID (vw_player_cards)
+GET {{base}}/players/1
+
+### Create player
+POST {{base}}/players
+Content-Type: application/json
+
+{
+  "full_name": "Oleksandr Kovalenko",
+  "nickname": "Ghost42",
+  "nationality": "Ukraine",
+  "rating": 87.5,
+  "dob": "2001-05-15",
+  "bio": "Professional CS player"
+}
+
+### Update player rating (trigger may fire 422)
+PATCH {{base}}/players/1
+Content-Type: application/json
+
+{
+  "rating": 95.0
+}
+
+### Validation error — rating out of range (→ 400)
+PATCH {{base}}/players/1
+Content-Type: application/json
+
+{
+  "rating": 150
+}
+
+### Soft delete player
+DELETE {{base}}/players/999
+
+### ─── TEAMS ──────────────────────────────────────────────────────────────────
+
+### List teams
+GET {{base}}/teams?limit=5
+
+### Get team by ID
+GET {{base}}/teams/1
+
+### Create team
+POST {{base}}/teams
+Content-Type: application/json
+
+{
+  "organization_id": 1,
+  "discipline_id": 1,
+  "name": "Veles Alpha",
+  "team_type": "main",
+  "status": "active"
+}
+
+### Update team
+PATCH {{base}}/teams/1
+Content-Type: application/json
+
+{
+  "status": "inactive"
+}
+
+### Delete team
+DELETE {{base}}/teams/999
+
+### ─── PROCEDURES ─────────────────────────────────────────────────────────────
+
+### pr_team_roster — get team roster
+GET {{base}}/teams/1/roster
+
+### pr_team_statistics — get team stats
+GET {{base}}/teams/1/stats
+
+### pr_top_players_by_discipline
+GET {{base}}/disciplines/1/top-players
+
+### pr_add_tournament_result (→ 201 or 422 from trigger)
+POST {{base}}/tournaments/results
+Content-Type: application/json
+
+{
+  "participant_id": 1,
+  "final_place": 1,
+  "prize_earned": 5000
+}
+
+### pr_schedule_training (→ 201 or 422)
+POST {{base}}/trainings
+Content-Type: application/json
+
+{
+  "team_id": 1,
+  "staff_id": 1,
+  "session_date": "2026-07-01T10:00:00",
+  "duration_minutes": 90,
+  "focus": "Aim training"
+}
+
+### ─── REPORTS (VIEWS) ────────────────────────────────────────────────────────
+
+### vw_team_standings
+GET {{base}}/reports/standings
+
+### vw_team_standings filtered by tournament
+GET {{base}}/reports/standings?tournament_id=1
+
+### vw_match_results
+GET {{base}}/reports/match-results?limit=10
+
+### vw_team_achievements
+GET {{base}}/reports/achievements
+
+### match_players (KDA)
+GET {{base}}/reports/kda?limit=20
+
+### vw_player_cards
+GET {{base}}/reports/player-cards?limit=10
+
+### ─── TOURNAMENTS ─────────────────────────────────────────────────────────────
+
+### List tournaments
+GET {{base}}/tournaments?limit=5
+
+### Create tournament
+POST {{base}}/tournaments
+Content-Type: application/json
+
+{
+  "discipline_id": 1,
+  "name": "Summer Championship 2026",
+  "start_date": "2026-07-01",
+  "end_date": "2026-07-15",
+  "prize_pool": 10000,
+  "format": "single_elim",
+  "organizer": "Veles ESC"
+}
+
+### ─── MATCHES ─────────────────────────────────────────────────────────────────
+
+### List matches
+GET {{base}}/matches?status=completed&limit=5
+
+### Get match
+GET {{base}}/matches/1
+
+### ─── SPONSORS ─────────────────────────────────────────────────────────────
+
+### List sponsors
+GET {{base}}/sponsors?limit=5
+
+### Create sponsor
+POST {{base}}/sponsors
+Content-Type: application/json
+
+{
+  "company_name": "TechCorp UA",
+  "industry": "Technology",
+  "contact_person": "Ivan Petrenko",
+  "contact_email": "ivan@techcorp.ua"
+}
+
+### ─── DEMO: MySQL RBAC ───────────────────────────────────────────────────────
+
+### Demo role-check — admin (has access to sponsors)
+GET {{base}}/demo/role-check?role=admin
+
+### Demo role-check — coach (no access to sponsors → 403)
+GET {{base}}/demo/role-check?role=coach
+
+### Demo role-check — unknown role → 400
+GET {{base}}/demo/role-check?role=superuser
+
+### ─── ERROR EXAMPLES ─────────────────────────────────────────────────────────
+
+### 404 — not found
+GET {{base}}/players/999999
+
+### 409 — duplicate nickname
+POST {{base}}/players
+Content-Type: application/json
+
+{
+  "full_name": "Test",
+  "nickname": "Ghost42"
+}
+
+### 400 — validation: missing required field
+POST {{base}}/players
+Content-Type: application/json
+
+{
+  "full_name": "NoNick"
+}
