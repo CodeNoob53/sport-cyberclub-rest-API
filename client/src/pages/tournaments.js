@@ -15,6 +15,16 @@ export async function renderTournaments(container) {
     <div id="tourPagination" class="pagination"></div>
   `;
 
+  // Живий пошук без кнопки
+  let searchTimer;
+  container.querySelector('#fName').oninput = (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.name = e.target.value;
+      state.page = 1;
+      loadTournaments(container);
+    }, 350);
+  };
   container.querySelector('#btnSearch').onclick = () => {
     state.name = container.querySelector('#fName').value;
     state.page = 1;
@@ -38,7 +48,7 @@ async function loadTournaments(container) {
     } else {
       tc.innerHTML = `
         <div class="table-wrapper"><table>
-          <thead><tr><th>ID</th><th>Назва</th><th>Дисципліна</th><th>Формат</th><th>Prize Pool</th><th>Дати</th><th>Дії</th></tr></thead>
+          <thead><tr><th>ID</th><th>Назва</th><th>Дисципліна</th><th>Формат</th><th>Prize Pool</th><th>Організатор</th><th>Дати</th><th>Дії</th></tr></thead>
           <tbody>
             ${data.data.map(t => `
               <tr>
@@ -47,6 +57,7 @@ async function loadTournaments(container) {
                 <td>${esc(t.disciplines?.name||t.discipline_id)}</td>
                 <td><span class="badge badge-blue">${t.format}</span></td>
                 <td style="color:var(--gold)">$${Number(t.prize_pool||0).toLocaleString()}</td>
+                <td>${esc(t.organizer||'—')}</td>
                 <td>${fmtDate(t.start_date)} — ${fmtDate(t.end_date)}</td>
                 <td>
                   <button class="btn btn-xs btn-outline" data-action="edit" data-id="${t.tournament_id}" data-t='${JSON.stringify({...t,disciplines:undefined})}'>&#9998;</button>
@@ -77,24 +88,30 @@ async function loadTournaments(container) {
   }
 }
 
-function showTournamentForm(t, container) {
+async function showTournamentForm(t, container) {
   const isEdit = !!t;
+  let disciplines = [];
+  try { disciplines = (await api('/disciplines?limit=100')).data || []; } catch (_) {}
+
   openModal(`
     <div class="modal-title">${isEdit ? 'Редагувати турнір' : 'Новий турнір'}</div>
     <div id="formError" class="error-box" style="display:none"></div>
     <div class="form-group">
       <label class="form-label">Назва *</label>
-      <input class="form-input" id="fName" value="${esc(t?.name||'')}">
+      <input class="form-input" id="fTName" value="${esc(t?.name||'')}">
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label class="form-label">Discipline ID *</label>
-        <input class="form-input" type="number" id="fDisc" value="${t?.discipline_id||''}">
+        <label class="form-label">Дисципліна *</label>
+        <select class="form-select" id="fDisc">
+          <option value="">— оберіть —</option>
+          ${disciplines.map(d=>`<option value="${d.discipline_id}" ${t?.discipline_id===d.discipline_id?'selected':''}>${esc(d.name)}</option>`).join('')}
+        </select>
       </div>
       <div class="form-group">
         <label class="form-label">Формат</label>
         <select class="form-select" id="fFormat">
-          ${['single_elim','double_elim','round_robin','swiss'].map(v=>`<option value="${v}" ${t?.format===v?'selected':''}>${v}</option>`).join('')}
+          ${{single_elim:'Single Elimination',double_elim:'Double Elimination',round_robin:'Round Robin',swiss:'Swiss System'} && Object.entries({single_elim:'Single Elimination',double_elim:'Double Elimination',round_robin:'Round Robin',swiss:'Swiss System'}).map(([v,l])=>`<option value="${v}" ${t?.format===v?'selected':''}>${l}</option>`).join('')}
         </select>
       </div>
     </div>
@@ -126,7 +143,7 @@ function showTournamentForm(t, container) {
 
   document.getElementById('btnSave').onclick = async () => {
     const body = {
-      name: document.getElementById('fName').value.trim(),
+      name: document.getElementById('fTName').value.trim(),
       discipline_id: Number(document.getElementById('fDisc').value),
       format: document.getElementById('fFormat').value,
       start_date: document.getElementById('fStart').value,
@@ -143,13 +160,25 @@ function showTournamentForm(t, container) {
   };
 }
 
-function showResultForm(container) {
+async function showResultForm(container) {
+  let tournaments = [];
+  try { tournaments = (await api('/tournaments?limit=100&sort=start_date&order=desc')).data || []; } catch (_) {}
+
   openModal(`
     <div class="modal-title">Додати результат турніру</div>
     <div id="formError" class="error-box" style="display:none"></div>
     <div class="form-group">
-      <label class="form-label">Participant ID *</label>
-      <input class="form-input" type="number" id="fPart">
+      <label class="form-label">Турнір *</label>
+      <select class="form-select" id="fResTour">
+        <option value="">— оберіть турнір —</option>
+        ${tournaments.map(t=>`<option value="${t.tournament_id}">${esc(t.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Команда-учасник *</label>
+      <select class="form-select" id="fPart" disabled>
+        <option value="">— спершу оберіть турнір —</option>
+      </select>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -166,6 +195,23 @@ function showResultForm(container) {
       <button class="btn btn-outline" onclick="document.querySelector('.modal-close').click()">Скасувати</button>
     </div>
   `);
+  // Каскад: турнір → його учасники (назви команд)
+  document.getElementById('fResTour').onchange = async (e) => {
+    const sel = document.getElementById('fPart');
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">завантаження…</option>';
+    if (!e.target.value) { sel.innerHTML = '<option value="">— спершу оберіть турнір —</option>'; return; }
+    try {
+      const parts = (await api(`/tournament-participants?tournament_id=${e.target.value}&limit=100`)).data || [];
+      sel.innerHTML = parts.length
+        ? parts.map(p=>`<option value="${p.participant_id}">${esc(p.teams?.name || 'Team #' + p.team_id)}${p.seed?` (посів ${p.seed})`:''}</option>`).join('')
+        : '<option value="">— немає зареєстрованих учасників —</option>';
+      sel.disabled = !parts.length;
+    } catch (err) {
+      sel.innerHTML = '<option value="">помилка завантаження</option>';
+    }
+  };
+
   document.getElementById('btnSave').onclick = async () => {
     const body = {
       participant_id: Number(document.getElementById('fPart').value),

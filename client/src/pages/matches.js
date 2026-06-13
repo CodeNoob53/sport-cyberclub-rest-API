@@ -1,30 +1,46 @@
-import { api, openModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 20, status: '', tournament_id: '' };
 
+function debounce(fn, ms = 350) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
 export async function renderMatches(container) {
+  let tournaments = [];
+  try { tournaments = (await api('/tournaments?limit=100&sort=start_date&order=desc')).data || []; } catch (_) {}
+
   container.innerHTML = `
     <div class="filter-bar">
-      <input class="form-input" style="width:160px" id="fTour" type="number" placeholder="Tournament ID..." value="${state.tournament_id}">
+      <select class="form-select" style="width:240px" id="fTour">
+        <option value="">Всі турніри</option>
+        ${tournaments.map(t => `<option value="${t.tournament_id}" ${String(state.tournament_id)===String(t.tournament_id)?'selected':''}>${esc(t.name)}</option>`).join('')}
+      </select>
       <select class="form-select" style="width:140px" id="fStatus">
         <option value="">Всі статуси</option>
-        <option value="scheduled">Scheduled</option>
-        <option value="completed">Completed</option>
-        <option value="cancelled">Cancelled</option>
+        <option value="scheduled" ${state.status==='scheduled'?'selected':''}>Scheduled</option>
+        <option value="completed" ${state.status==='completed'?'selected':''}>Completed</option>
+        <option value="cancelled" ${state.status==='cancelled'?'selected':''}>Cancelled</option>
       </select>
-      <button class="btn btn-primary" id="btnSearch">Пошук</button>
+      <button class="btn btn-outline" id="btnAdd">+ Додати матч</button>
     </div>
     <div id="matchesContent"></div>
     <div id="matchesPagination" class="pagination"></div>
   `;
 
-  container.querySelector('#btnSearch').onclick = () => {
+  // Живі фільтри
+  const applyFilters = () => {
     state.tournament_id = container.querySelector('#fTour').value;
     state.status = container.querySelector('#fStatus').value;
     state.page = 1;
     loadMatches(container);
   };
+  container.querySelector('#fTour').onchange = applyFilters;
+  container.querySelector('#fStatus').onchange = applyFilters;
+  container.querySelector('#btnAdd').onclick = () => showMatchForm(null, container);
+
   loadMatches(container);
 }
 
@@ -47,13 +63,14 @@ async function loadMatches(container) {
             ${data.data.map(m => `
               <tr>
                 <td>#${m.match_id}</td>
-                <td>${m.tournament_id}</td>
+                <td>${esc(m.tournaments?.name || 'Турнір #' + m.tournament_id)}</td>
                 <td>${esc(m.stage)}</td>
                 <td>BO${m.best_of}</td>
                 <td>${fmtDate(m.match_date)}</td>
                 <td>${statusBadge(m.status)}</td>
                 <td>
                   <button class="btn btn-xs btn-outline" data-action="view" data-id="${m.match_id}">Деталі</button>
+                  <button class="btn btn-xs btn-outline" data-action="edit" data-m='${esc(JSON.stringify({ match_id: m.match_id, tournament_id: m.tournament_id, stage: m.stage, match_date: m.match_date, best_of: m.best_of, status: m.status }))}'>&#9998;</button>
                 </td>
               </tr>`).join('')}
           </tbody>
@@ -61,6 +78,9 @@ async function loadMatches(container) {
 
       mc.querySelectorAll('[data-action="view"]').forEach(btn => {
         btn.onclick = () => showMatchDetail(btn.dataset.id);
+      });
+      mc.querySelectorAll('[data-action="edit"]').forEach(btn => {
+        btn.onclick = () => showMatchForm(JSON.parse(btn.dataset.m), container);
       });
     }
 
@@ -74,14 +94,27 @@ async function loadMatches(container) {
 
 async function showMatchDetail(id) {
   try {
-    const [match, maps, teams] = await Promise.all([
-      api(`/matches/${id}`),
-      api(`/match-maps?match_id=${id}&limit=10`),
-      api(`/match-teams?match_id=${id}&limit=10`),
-    ]);
+    const d = await api(`/matches/${id}/details`);
+    const { match, sides, maps, playerStats } = d;
+
+    // Підсумковий рядок «Команда А 2 : 1 Команда Б»
+    const scoreline = sides.length === 2
+      ? `<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0 16px;font-size:17px;font-weight:700;color:var(--text-heading)">
+           <span>${esc(sides[0].team)}</span>
+           <span style="color:var(--accent);font-size:22px">${sides[0].score} : ${sides[1].score}</span>
+           <span>${esc(sides[1].team)}</span>
+         </div>`
+      : '';
+
+    // Статистика гравців, згрупована по картах
+    const statsByMap = {};
+    (playerStats || []).forEach(s => {
+      (statsByMap[s.map_order] = statsByMap[s.map_order] || []).push(s);
+    });
 
     openModal(`
-      <div class="modal-title">Матч #${id}</div>
+      <div class="modal-title">Матч #${id} — ${esc(match.tournament)}</div>
+      ${scoreline}
       <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin-bottom:16px">
         <span style="color:var(--text-muted)">Стадія:</span><span>${esc(match.stage)}</span>
         <span style="color:var(--text-muted)">Best of:</span><span>BO${match.best_of}</span>
@@ -89,19 +122,96 @@ async function showMatchDetail(id) {
         <span style="color:var(--text-muted)">Статус:</span><span>${statusBadge(match.status)}</span>
       </div>
 
-      <div class="section-title">Команди</div>
+      <div class="section-title">Сторони</div>
       <div class="table-wrapper" style="margin-bottom:14px"><table>
-        <thead><tr><th>Учасник</th><th>Рахунок</th><th>Результат</th></tr></thead>
-        <tbody>${teams.data.map(t=>`<tr><td>${t.participant_id}</td><td>${t.score}</td><td>${t.result?statusBadge(t.result):'—'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">—</td></tr>'}</tbody>
+        <thead><tr><th>Команда</th><th>Рахунок (карти)</th><th>Результат</th></tr></thead>
+        <tbody>${sides.map(t=>`<tr><td>${esc(t.team)}</td><td>${t.score}</td><td>${t.result?statusBadge(t.result):'—'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">—</td></tr>'}</tbody>
       </table></div>
 
-      <div class="section-title">Мапи</div>
-      <div class="table-wrapper"><table>
-        <thead><tr><th>№</th><th>Карта</th><th>Score A</th><th>Score B</th></tr></thead>
-        <tbody>${maps.data.map(m=>`<tr><td>${m.map_order}</td><td>${esc(m.map_name)}</td><td>${m.score_a}</td><td>${m.score_b}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">—</td></tr>'}</tbody>
+      <div class="section-title">Карти</div>
+      <div class="table-wrapper" style="margin-bottom:14px"><table>
+        <thead><tr><th>№</th><th>Карта</th><th>Рахунок</th><th>Переможець</th></tr></thead>
+        <tbody>${maps.map(m=>`<tr><td>${m.map_order}</td><td>${esc(m.map_name)}</td><td>${m.score_a} : ${m.score_b}</td><td>${esc(m.winner||'—')}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">—</td></tr>'}</tbody>
       </table></div>
+
+      ${Object.keys(statsByMap).length ? `
+        <div class="section-title">Статистика гравців по картах</div>
+        ${Object.entries(statsByMap).map(([order, rows]) => `
+          <div style="font-size:11px;color:var(--text-muted);margin:8px 0 4px">Карта ${order} — ${esc(maps.find(m=>String(m.map_order)===String(order))?.map_name||'')}</div>
+          <div class="table-wrapper" style="margin-bottom:8px"><table>
+            <thead><tr><th>Гравець</th><th>Команда</th><th>K</th><th>D</th><th>A</th><th>Рейтинг</th></tr></thead>
+            <tbody>${rows.map(s=>`<tr><td>${esc(s.nickname)}</td><td>${esc(s.team)}</td><td>${s.kills}</td><td>${s.deaths}</td><td>${s.assists}</td><td style="color:var(--accent)">${s.rating!=null?Number(s.rating).toFixed(2):'—'}</td></tr>`).join('')}</tbody>
+          </table></div>`).join('')}` : ''}
     `);
   } catch (e) { showToast(e.message, true); }
+}
+
+async function showMatchForm(match, container) {
+  const isEdit = !!match;
+  let tournaments = [];
+  try { tournaments = (await api('/tournaments?limit=100&sort=start_date&order=desc')).data || []; } catch (_) {}
+
+  openModal(`
+    <div class="modal-title">${isEdit ? `Редагувати матч #${match.match_id}` : 'Новий матч'}</div>
+    <div id="formError" class="error-box" style="display:none"></div>
+    <div class="form-group">
+      <label class="form-label">Турнір *</label>
+      <select class="form-select" id="fmTour" ${isEdit?'disabled':''}>
+        <option value="">— оберіть —</option>
+        ${tournaments.map(t => `<option value="${t.tournament_id}" ${match?.tournament_id===t.tournament_id?'selected':''}>${esc(t.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Стадія *</label>
+        <input class="form-input" id="fmStage" value="${esc(match?.stage||'')}" placeholder="напр. Semi-Final">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Best of</label>
+        <select class="form-select" id="fmBo">
+          ${[1,3,5].map(n=>`<option value="${n}" ${(match?.best_of||3)===n?'selected':''}>BO${n}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Дата та час *</label>
+        <input class="form-input" type="datetime-local" id="fmDate" value="${match?.match_date ? match.match_date.slice(0,16) : ''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Статус</label>
+        <select class="form-select" id="fmStatus">
+          ${['scheduled','completed','cancelled'].map(s=>`<option value="${s}" ${(match?.status||'scheduled')===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn btn-primary" id="btnSave">${isEdit?'Зберегти':'Створити'}</button>
+      <button class="btn btn-outline" onclick="document.querySelector('.modal-close').click()">Скасувати</button>
+    </div>
+    ${!isEdit ? `<div style="font-size:11px;color:var(--text-muted);margin-top:10px">Після створення матчу сторони (команди-учасники) додаються через API <code>/api/match-teams</code>; допуск перевіряють тригери БД.</div>` : ''}
+  `);
+
+  document.getElementById('btnSave').onclick = async () => {
+    const errEl = document.getElementById('formError');
+    const body = {
+      stage: document.getElementById('fmStage').value.trim(),
+      best_of: Number(document.getElementById('fmBo').value),
+      match_date: document.getElementById('fmDate').value ? new Date(document.getElementById('fmDate').value).toISOString() : undefined,
+      status: document.getElementById('fmStatus').value,
+    };
+    if (!isEdit) body.tournament_id = Number(document.getElementById('fmTour').value);
+    try {
+      if (isEdit) {
+        await api(`/matches/${match.match_id}`, { method: 'PATCH', body });
+        showToast('Матч оновлено');
+      } else {
+        await api('/matches', { method: 'POST', body });
+        showToast('Матч створено');
+      }
+      closeModal(); loadMatches(container);
+    } catch (e) { errEl.textContent = e.message; errEl.style.display = 'block'; }
+  };
 }
 
 function renderPagination(el, total, page, limit, onPage) {

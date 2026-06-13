@@ -57,8 +57,8 @@ export async function renderDashboard(container) {
             ${rm.data.map(m => `
               <tr>
                 <td>#${m.match_id}</td>
-                <td>${m.tournament_id}</td>
-                <td>${m.stage}</td>
+                <td>${esc(m.tournaments?.name || 'Турнір #' + m.tournament_id)}</td>
+                <td>${esc(m.stage)}</td>
                 <td>${fmtDate(m.match_date)}</td>
                 <td>${statusBadge(m.status)}</td>
               </tr>`).join('')}

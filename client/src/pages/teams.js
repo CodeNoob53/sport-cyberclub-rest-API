@@ -1,35 +1,51 @@
 import { api, openModal, closeModal, showToast } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
-let state = { page: 1, limit: 12, name: '', status: '' };
+let state = { page: 1, limit: 12, name: '', status: '', discipline_id: '' };
+
+function debounce(fn, ms = 350) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
 
 function teamInitials(name) {
   return (name || '?').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 export async function renderTeams(container) {
+  let disciplines = [];
+  try { disciplines = (await api('/disciplines?limit=100')).data || []; } catch (_) {}
+
   container.innerHTML = `
     <div class="filter-bar">
       <input class="form-input" style="width:200px" id="fName" placeholder="Пошук за назвою..." value="${esc(state.name)}">
+      <select class="form-select" style="width:170px" id="fDisc">
+        <option value="">Всі дисципліни</option>
+        ${disciplines.map(d => `<option value="${d.discipline_id}" ${String(state.discipline_id)===String(d.discipline_id)?'selected':''}>${esc(d.name)}</option>`).join('')}
+      </select>
       <select class="form-select" style="width:140px" id="fStatus">
         <option value="">Всі статуси</option>
         <option value="active" ${state.status==='active'?'selected':''}>Active</option>
         <option value="inactive" ${state.status==='inactive'?'selected':''}>Inactive</option>
         <option value="disbanded" ${state.status==='disbanded'?'selected':''}>Disbanded</option>
       </select>
-      <button class="btn btn-primary" id="btnSearch">Пошук</button>
       <button class="btn btn-outline" id="btnAdd">+ Додати команду</button>
     </div>
     <div id="teamsContent"></div>
     <div id="teamsPagination" class="pagination"></div>
   `;
 
-  container.querySelector('#btnSearch').onclick = () => {
+  // Живі фільтри без кнопки «Пошук»
+  const applyFilters = () => {
     state.name = container.querySelector('#fName').value;
     state.status = container.querySelector('#fStatus').value;
+    state.discipline_id = container.querySelector('#fDisc').value;
     state.page = 1;
     loadTeams(container);
   };
+  container.querySelector('#fName').oninput = debounce(applyFilters);
+  container.querySelector('#fStatus').onchange = applyFilters;
+  container.querySelector('#fDisc').onchange = applyFilters;
 
   container.querySelector('#btnAdd').onclick = () => showTeamForm(null, container);
   loadTeams(container);
@@ -42,6 +58,7 @@ async function loadTeams(container) {
     const q = new URLSearchParams({ page: state.page, limit: state.limit });
     if (state.name) q.set('name', state.name);
     if (state.status) q.set('status', state.status);
+    if (state.discipline_id) q.set('discipline_id', state.discipline_id);
     const data = await api(`/teams?${q}`);
 
     if (!data.data.length) {
@@ -92,8 +109,8 @@ async function handleTeamAction(btn, container) {
       openModal(`
         <div class="modal-title">Склад команди #${id}</div>
         <div class="table-wrapper"><table>
-          <thead><tr><th>Нік</th><th>Ім'я</th><th>Роль</th><th>Статус</th></tr></thead>
-          <tbody>${(rows||[]).map(r => `<tr><td>${esc(r.nickname||r.player_nick||r.nick||'—')}</td><td>${esc(r.full_name||'—')}</td><td>${esc(r.role||'—')}</td><td>${statusBadge(r.roster_status||r.status||'—')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Порожньо</td></tr>'}</tbody>
+          <thead><tr><th>Нік</th><th>Ім'я</th><th>Роль</th><th>Статус</th><th>Рейтинг</th></tr></thead>
+          <tbody>${(rows||[]).map(r => `<tr><td>${esc(r.nickname||r.player_nick||r.nick||'—')}</td><td>${esc(r.full_name||'—')}</td><td>${esc(r.role||'—')}</td><td>${statusBadge(r.roster_status||r.status||'—')}</td><td style="color:var(--accent);font-weight:600">${r.rating!=null?Number(r.rating).toFixed(2):'—'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Порожньо</td></tr>'}</tbody>
         </table></div>`);
     } catch (e) { showToast(e.message, true); }
   } else if (action === 'stats') {
@@ -104,9 +121,9 @@ async function handleTeamAction(btn, container) {
         <div class="modal-title">Статистика команди #${id}</div>
         <div class="stats-grid">
           <div class="stat-tile"><div class="value">${s.team_name ?? '—'}</div><div class="label">Назва</div></div>
+          <div class="stat-tile"><div class="value">${s.matches_played ?? '—'}</div><div class="label">Матчів</div></div>
           <div class="stat-tile"><div class="value">${s.wins ?? '—'}</div><div class="label">Перемоги</div></div>
           <div class="stat-tile"><div class="value">${s.losses ?? '—'}</div><div class="label">Поразки</div></div>
-          <div class="stat-tile"><div class="value">${s.draws ?? '—'}</div><div class="label">Нічиї</div></div>
         </div>`);
     } catch (e) { showToast(e.message, true); }
   } else if (action === 'edit') {
@@ -120,8 +137,15 @@ async function handleTeamAction(btn, container) {
   }
 }
 
-function showTeamForm(team, container) {
+async function showTeamForm(team, container) {
   const isEdit = !!team;
+  let orgs = [], disciplines = [];
+  try {
+    [orgs, disciplines] = await Promise.all([
+      api('/organizations?limit=100').then(r => r.data || []),
+      api('/disciplines?limit=100').then(r => r.data || []),
+    ]);
+  } catch (_) {}
   openModal(`
     <div class="modal-title">${isEdit ? 'Редагувати команду' : 'Нова команда'}</div>
     <div id="formError" class="error-box" style="display:none"></div>
@@ -131,14 +155,20 @@ function showTeamForm(team, container) {
         <input class="form-input" id="fName" value="${esc(team?.name||'')}">
       </div>
       <div class="form-group">
-        <label class="form-label">Organization ID *</label>
-        <input class="form-input" type="number" id="fOrg" value="${team?.organization_id||''}">
+        <label class="form-label">Організація *</label>
+        <select class="form-select" id="fOrg">
+          <option value="">— оберіть —</option>
+          ${orgs.map(o => `<option value="${o.organization_id}" ${team?.organization_id===o.organization_id?'selected':''}>${esc(o.name)}${o.is_own_org?' (наша)':''}</option>`).join('')}
+        </select>
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label class="form-label">Discipline ID *</label>
-        <input class="form-input" type="number" id="fDisc" value="${team?.discipline_id||''}">
+        <label class="form-label">Дисципліна *</label>
+        <select class="form-select" id="fDisc">
+          <option value="">— оберіть —</option>
+          ${disciplines.map(d => `<option value="${d.discipline_id}" ${team?.discipline_id===d.discipline_id?'selected':''}>${esc(d.name)}</option>`).join('')}
+        </select>
       </div>
       <div class="form-group">
         <label class="form-label">Тип</label>
