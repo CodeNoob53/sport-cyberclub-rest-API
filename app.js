@@ -28,6 +28,7 @@ import externalAccountsRouter from './src/routes/externalAccounts.routes.js';
 import staffRouter from './src/routes/staff.routes.js';
 import trainingsRouter from './src/routes/trainings.routes.js';
 import reportsRouter from './src/routes/reports.routes.js';
+import extrasRouter from './src/routes/extras.routes.js';
 import demoRouter from './src/routes/demo.routes.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -58,6 +59,7 @@ app.use('/api/external-accounts', externalAccountsRouter);
 app.use('/api/staff', staffRouter);
 app.use('/api/trainings', trainingsRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/extras', extrasRouter);
 app.use('/api/demo', demoRouter);
 
 // Serve Vite frontend in production
