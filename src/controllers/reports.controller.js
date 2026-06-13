@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../../db.js';
 
 export async function getStandings(req, res, next) {
@@ -20,13 +21,15 @@ export async function getStandings(req, res, next) {
 
 export async function getMatchResults(req, res, next) {
   try {
-    const { tournament, limit = 50 } = req.query;
-    let rows;
-    if (tournament) {
-      rows = await prisma.$queryRaw`SELECT * FROM vw_match_results WHERE tournament LIKE ${'%' + tournament + '%'} LIMIT ${Number(limit)}`;
-    } else {
-      rows = await prisma.$queryRaw`SELECT * FROM vw_match_results LIMIT ${Number(limit)}`;
-    }
+    const { tournament, date_from, date_to, limit = 50 } = req.query;
+    const conds = [];
+    if (tournament) conds.push(Prisma.sql`tournament LIKE ${'%' + tournament + '%'}`);
+    if (date_from)  conds.push(Prisma.sql`match_date >= ${new Date(date_from)}`);
+    if (date_to)    conds.push(Prisma.sql`match_date <= ${new Date(date_to + 'T23:59:59')}`);
+    const whereSql = conds.length ? Prisma.sql`WHERE ${Prisma.join(conds, ' AND ')}` : Prisma.empty;
+    const rows = await prisma.$queryRaw`
+      SELECT * FROM vw_match_results ${whereSql}
+      ORDER BY match_date DESC LIMIT ${Number(limit)}`;
     res.json(rows);
   } catch (err) { next(err); }
 }

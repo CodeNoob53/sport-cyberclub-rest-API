@@ -2,11 +2,16 @@ import prisma from '../../db.js';
 
 export async function listMatches(req, res, next) {
   try {
-    const { page = 1, limit = 20, sort = 'match_date', order = 'desc', tournament_id, status } = req.query;
+    const { page = 1, limit = 20, sort = 'match_date', order = 'desc', tournament_id, status, date_from, date_to } = req.query;
     const skip = (Number(page) - 1) * Number(limit);
     const where = { deleted_at: null };
     if (tournament_id) where.tournament_id = Number(tournament_id);
     if (status) where.status = status;
+    if (date_from || date_to) {
+      where.match_date = {};
+      if (date_from) where.match_date.gte = new Date(date_from);
+      if (date_to) where.match_date.lte = new Date(date_to);
+    }
     const [data, total] = await Promise.all([
       prisma.matches.findMany({ where, skip, take: Number(limit), orderBy: { [sort]: order }, include: { tournaments: { select: { name: true } } } }),
       prisma.matches.count({ where }),

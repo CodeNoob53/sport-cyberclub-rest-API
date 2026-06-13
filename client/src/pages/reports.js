@@ -1,13 +1,16 @@
-import { api, downloadCSV, emptyState } from '../main.js';
+import { api, downloadCSV, emptyState, datePreset, DATE_PRESETS } from '../main.js';
 import { esc, fmtDate } from './dashboard.js';
 import Chart from 'chart.js/auto';
 
 let activeTab = 'standings';
 let disciplineId = '';
+let dateKey = '';
 const charts = {};
 
 // Звіти, які мають розподіл по іграх (дисциплінах)
 const DISC_TABS = ['standings', 'kda'];
+// Звіти з фільтром періоду
+const DATE_TABS = ['match-results'];
 
 export async function renderReports(container) {
   let disciplines = [];
@@ -25,6 +28,9 @@ export async function renderReports(container) {
         <option value="">Всі ігри</option>
         ${disciplines.map(d => `<option value="${d.discipline_id}" ${String(disciplineId)===String(d.discipline_id)?'selected':''}>${esc(d.name)}</option>`).join('')}
       </select>
+      <select class="form-select" id="fReportDate" style="width:170px;margin-left:auto">
+        ${DATE_PRESETS.map(([v,l]) => `<option value="${v}" ${dateKey===v?'selected':''}>${l}</option>`).join('')}
+      </select>
     </div>
     <div id="reportContent"></div>
   `;
@@ -36,7 +42,8 @@ export async function renderReports(container) {
       btn.style.borderColor = btn.dataset.tab === activeTab ? 'var(--accent)' : '';
       btn.style.color = btn.dataset.tab === activeTab ? 'var(--accent)' : '';
     });
-    container.querySelector('#fReportDisc').style.visibility = DISC_TABS.includes(activeTab) ? 'visible' : 'hidden';
+    container.querySelector('#fReportDisc').style.display = DISC_TABS.includes(activeTab) ? '' : 'none';
+    container.querySelector('#fReportDate').style.display = DATE_TABS.includes(activeTab) ? '' : 'none';
   };
   updateTabStyles();
 
@@ -50,6 +57,11 @@ export async function renderReports(container) {
 
   container.querySelector('#fReportDisc').onchange = (e) => {
     disciplineId = e.target.value;
+    loadReport(container.querySelector('#reportContent'));
+  };
+
+  container.querySelector('#fReportDate').onchange = (e) => {
+    dateKey = e.target.value;
     loadReport(container.querySelector('#reportContent'));
   };
 
@@ -210,8 +222,13 @@ async function renderKda(el) {
 }
 
 async function renderMatchResults(el) {
-  const rows = await api('/reports/match-results?limit=30');
-  if (!rows.length) { el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту', hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з’являться після завершення матчів і турнірів.' }); return; }
+  const dq = (() => {
+    if (!dateKey) return '';
+    const { from, to } = datePreset(dateKey);
+    return `${from ? '&date_from=' + from : ''}${to ? '&date_to=' + to : ''}`;
+  })();
+  const rows = await api(`/reports/match-results?limit=30${dq}`);
+  if (!rows.length) { el.innerHTML = emptyState({ icon: '📊', title: 'Немає матчів за період', hint: dateKey ? 'Спробуйте інший період або оберіть «Весь час».' : 'Результати з’являться після завершення матчів.' }); return; }
 
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">

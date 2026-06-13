@@ -1,7 +1,7 @@
-import { api, openModal, closeModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast, datePreset, DATE_PRESETS } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
-let state = { page: 1, limit: 20, status: '', tournament_id: '' };
+let state = { page: 1, limit: 20, status: '', tournament_id: '', datePreset: '' };
 
 function debounce(fn, ms = 350) {
   let t;
@@ -24,6 +24,9 @@ export async function renderMatches(container) {
         <option value="completed" ${state.status==='completed'?'selected':''}>Completed</option>
         <option value="cancelled" ${state.status==='cancelled'?'selected':''}>Cancelled</option>
       </select>
+      <select class="form-select" style="width:170px" id="fDate">
+        ${DATE_PRESETS.map(([v,l]) => `<option value="${v}" ${state.datePreset===v?'selected':''}>${l}</option>`).join('')}
+      </select>
       <button class="btn btn-outline" id="btnAdd">+ Додати матч</button>
     </div>
     <div id="matchesContent"></div>
@@ -34,11 +37,13 @@ export async function renderMatches(container) {
   const applyFilters = () => {
     state.tournament_id = container.querySelector('#fTour').value;
     state.status = container.querySelector('#fStatus').value;
+    state.datePreset = container.querySelector('#fDate').value;
     state.page = 1;
     loadMatches(container);
   };
   container.querySelector('#fTour').onchange = applyFilters;
   container.querySelector('#fStatus').onchange = applyFilters;
+  container.querySelector('#fDate').onchange = applyFilters;
   container.querySelector('#btnAdd').onclick = () => showMatchForm(null, container);
 
   loadMatches(container);
@@ -51,6 +56,11 @@ async function loadMatches(container) {
     const q = new URLSearchParams({ page: state.page, limit: state.limit });
     if (state.tournament_id) q.set('tournament_id', state.tournament_id);
     if (state.status) q.set('status', state.status);
+    if (state.datePreset) {
+      const { from, to } = datePreset(state.datePreset);
+      if (from) q.set('date_from', from);
+      if (to) q.set('date_to', to);
+    }
     const data = await api(`/matches?${q}`);
 
     if (!data.data.length) {

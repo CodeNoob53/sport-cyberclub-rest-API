@@ -101,17 +101,37 @@ async function loadTeams(container) {
   }
 }
 
+// Картка складу: розділена на основний склад (active) та запас/stand-in
+function rosterModal(id, name, rows) {
+  const starters = rows.filter(r => r.roster_status === 'active');
+  const bench = rows.filter(r => r.roster_status !== 'active');
+
+  const section = (title, list, accent) => `
+    <div class="section-title" style="font-size:11px;margin:14px 0 8px;color:${accent}">${title} <span style="color:var(--text-muted)">(${list.length})</span></div>
+    ${list.length ? `<div class="table-wrapper"><table>
+      <thead><tr><th>Нік</th><th>Ім'я</th><th>Роль</th><th>Статус</th><th>Рейтинг</th></tr></thead>
+      <tbody>${list.map(r => `<tr>
+        <td style="font-weight:600">${esc(r.nickname||'—')}</td>
+        <td>${esc(r.full_name||'—')}</td>
+        <td>${esc(r.role||'—')}</td>
+        <td>${statusBadge(r.roster_status||'—')}</td>
+        <td style="color:var(--accent);font-weight:600">${r.rating!=null?Number(r.rating).toFixed(2):'—'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>` : '<div style="color:var(--text-muted);font-size:12px;padding:4px 0">Немає гравців</div>'}`;
+
+  return `
+    <div class="modal-title">Склад: ${esc(name || ('команда #' + id))}</div>
+    ${section('🟢 Основний склад', starters, 'var(--accent)')}
+    ${section('🟡 Запас / Stand-in', bench, 'var(--gold)')}
+  `;
+}
+
 async function handleTeamAction(btn, container) {
   const { action, id, name } = btn.dataset;
   if (action === 'roster') {
     try {
       const rows = await api(`/teams/${id}/roster`);
-      openModal(`
-        <div class="modal-title">Склад команди #${id}</div>
-        <div class="table-wrapper"><table>
-          <thead><tr><th>Нік</th><th>Ім'я</th><th>Роль</th><th>Статус</th><th>Рейтинг</th></tr></thead>
-          <tbody>${(rows||[]).map(r => `<tr><td>${esc(r.nickname||r.player_nick||r.nick||'—')}</td><td>${esc(r.full_name||'—')}</td><td>${esc(r.role||'—')}</td><td>${statusBadge(r.roster_status||r.status||'—')}</td><td style="color:var(--accent);font-weight:600">${r.rating!=null?Number(r.rating).toFixed(2):'—'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Порожньо</td></tr>'}</tbody>
-        </table></div>`);
+      openModal(rosterModal(id, name, rows || []));
     } catch (e) { showToast(e.message, true); }
   } else if (action === 'stats') {
     try {

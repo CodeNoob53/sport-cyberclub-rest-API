@@ -1,7 +1,28 @@
-import { api, openModal, closeModal, showToast, downloadCSV, emptyState } from '../main.js';
+import { api, openModal, closeModal, showToast, downloadCSV, emptyState, getUrlParams, setUrlParams } from '../main.js';
 import { playerCard, statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 16, sort: 'rating', order: 'desc', nickname: '', nationality: '', disciplineId: '' };
+
+// Підхопити стан фільтрів із URL (шарабельні посилання)
+function hydrateState() {
+  const p = getUrlParams();
+  if (p.nickname)    state.nickname = p.nickname;
+  if (p.nationality) state.nationality = p.nationality;
+  if (p.discipline_id) state.disciplineId = p.discipline_id;
+  if (p.sort)  state.sort = p.sort;
+  if (p.order) state.order = p.order;
+  if (p.page)  state.page = Number(p.page) || 1;
+}
+function persistState() {
+  setUrlParams({
+    nickname: state.nickname,
+    nationality: state.nationality,
+    discipline_id: state.disciplineId,
+    sort: state.sort,
+    order: state.order,
+    page: state.page > 1 ? state.page : '',
+  });
+}
 
 function normalizeRating(raw) {
   const s = String(raw).replace(',', '.').replace(/[^\d.]/g, '');
@@ -19,6 +40,7 @@ function debounce(fn, ms = 350) {
 }
 
 export async function renderPlayers(container) {
+  hydrateState();
   let nationalities = [];
   let disciplines = [];
   try {
@@ -69,6 +91,7 @@ export async function renderPlayers(container) {
     state.sort = sortVal.slice(0, lastUnderscore);
     state.order = sortVal.slice(lastUnderscore + 1) || 'desc';
     state.page = 1;
+    persistState();
     loadPlayers(container);
   };
   container.querySelector('#fNick').oninput = debounce(applyFilters);
@@ -146,6 +169,7 @@ async function loadPlayers(container) {
 
     renderPagination(container.querySelector('#playersPagination'), data.total, data.page, state.limit, (p) => {
       state.page = p;
+      persistState();
       loadPlayers(container);
     });
   } catch (err) {
