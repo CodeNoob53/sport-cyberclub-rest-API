@@ -59,22 +59,24 @@ async function loadSponsors(container) {
       const b = grid.querySelector('#emptyAddSponsor');
       if (b) b.onclick = () => showSponsorForm(null, container);
     } else {
-      grid.innerHTML = data.data.map(s => `
-        <div class="team-card" data-id="${s.sponsor_id}" style="cursor:pointer">
-          <div class="team-card-header">
-            <div class="player-avatar">${esc((s.company_name||'?')[0])}</div>
-            <div>
-              <div class="player-nick">${esc(s.company_name)}</div>
-              <div class="player-name">${esc(s.industry || '—')}</div>
-            </div>
-          </div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:8px">
-            ${s.contact_person ? `<div>👤 ${esc(s.contact_person)}</div>` : ''}
-            ${s.contact_email ? `<div>✉️ ${esc(s.contact_email)}</div>` : ''}
-          </div>
-        </div>`).join('');
-      grid.querySelectorAll('[data-id]').forEach(card => {
-        card.onclick = () => showSponsorDetail(card.dataset.id, container);
+      const activeContracts = s => (s.sponsor_contracts || []).filter(c => c.status === 'active');
+      grid.innerHTML = `<div class="table-wrapper"><table>
+        <thead><tr>
+          <th>Компанія</th><th>Галузь</th><th>Контакт</th><th>Email</th><th>Активних контрактів</th>
+        </tr></thead>
+        <tbody>
+          ${data.data.map(s => `
+            <tr data-id="${s.sponsor_id}" style="cursor:pointer">
+              <td style="font-weight:600">${esc(s.company_name)}</td>
+              <td>${esc(s.industry || '—')}</td>
+              <td>${esc(s.contact_person || '—')}</td>
+              <td style="font-size:12px">${s.contact_email ? `<a href="mailto:${esc(s.contact_email)}" onclick="event.stopPropagation()">${esc(s.contact_email)}</a>` : '—'}</td>
+              <td>${activeContracts(s).length ? `<span class="badge badge-green">${activeContracts(s).length}</span>` : '—'}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+      grid.querySelectorAll('tr[data-id]').forEach(row => {
+        row.onclick = () => showSponsorDetail(row.dataset.id, container);
       });
     }
 

@@ -71,16 +71,24 @@ async function loadStaff(container) {
     } else {
       tc.innerHTML = `<div class="table-wrapper"><table>
         <thead><tr>
-          <th>Ім'я</th><th>Посада</th><th>Дата найму</th><th>Зарплата</th>
+          <th>Ім'я</th><th>Посада</th><th>Команди</th><th>Тренер</th><th>Дата найму</th><th>Зарплата</th>
         </tr></thead>
         <tbody>
-          ${data.data.map(s => `
-            <tr data-id="${s.staff_id}" style="cursor:pointer">
-              <td>${esc(s.full_name)}</td>
+          ${data.data.map(s => {
+            const assignments = s.team_staff_assignments || [];
+            const teamNames = assignments.map(a => esc(a.teams?.name || '#' + a.team_id)).join(', ') || '—';
+            const coachBadge = s.coach_profiles
+              ? `<span class="badge badge-blue" title="${esc(s.coach_profiles.specialization || '')}">тренер</span>`
+              : '—';
+            return `<tr data-id="${s.staff_id}" style="cursor:pointer">
+              <td style="font-weight:600">${esc(s.full_name)}</td>
               <td>${esc(s.position)}</td>
+              <td style="font-size:12px">${teamNames}</td>
+              <td>${coachBadge}</td>
               <td>${fmtDate(s.hire_date)}</td>
               <td>${s.salary != null ? '$' + Number(s.salary).toLocaleString() : '—'}</td>
-            </tr>`).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table></div>`;
       tc.querySelectorAll('tr[data-id]').forEach(row => {
@@ -101,15 +109,29 @@ async function showStaffDetail(id, container) {
   try {
     const s = await api(`/staff/${id}`);
     const cp = s.coach_profiles || null;
+    const assignments = s.team_staff_assignments || [];
     openModal(`
       <div class="modal-title">&#128100; ${esc(s.full_name)}</div>
       <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px;margin-bottom:16px">
         <span style="color:var(--text-muted)">Посада:</span><span>${esc(s.position)}</span>
         <span style="color:var(--text-muted)">Дата найму:</span><span>${fmtDate(s.hire_date)}</span>
         <span style="color:var(--text-muted)">Зарплата:</span><span>${s.salary != null ? '$' + Number(s.salary).toLocaleString() + '/міс' : '—'}</span>
-        ${cp ? `<span style="color:var(--text-muted)">Спеціалізація:</span><span>${esc(cp.specialization)}</span>
-        <span style="color:var(--text-muted)">Досвід:</span><span>${cp.experience_years} р.</span>` : ''}
+        ${cp ? `<span style="color:var(--text-muted)">Спеціалізація:</span><span>${esc(cp.specialization || '—')}</span>
+        <span style="color:var(--text-muted)">Досвід:</span><span>${cp.experience_years ?? '—'} р.</span>` : ''}
       </div>
+      ${assignments.length ? `
+        <div class="section-title" style="font-size:11px;margin-bottom:8px">КОМАНДИ</div>
+        <div class="table-wrapper" style="margin-bottom:14px"><table>
+          <thead><tr><th>Команда</th><th>Роль</th><th>З</th><th>По</th></tr></thead>
+          <tbody>
+            ${assignments.map(a => `<tr>
+              <td>${esc(a.teams?.name || '#' + a.team_id)}</td>
+              <td>${esc(a.role || '—')}</td>
+              <td>${fmtDate(a.start_date)}</td>
+              <td>${a.end_date ? fmtDate(a.end_date) : '<span style="color:var(--accent)">активний</span>'}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : ''}
       <div style="display:flex;gap:8px">
         <button class="btn btn-outline btn-sm" id="modalEdit">Редагувати</button>
         <button class="btn btn-danger btn-sm" id="modalDelete">Видалити</button>
