@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getStandings, getMatchResults, getAchievements, getKda, getPlayerCards } from '../controllers/reports.controller.js';
+import { getStandings, getMatchResults, getAchievements, getKda, getPlayerCards, getTopPlayers } from '../controllers/reports.controller.js';
 
 const router = Router();
 
@@ -73,5 +73,23 @@ router.get('/kda', getKda);
  *         description: Player cards
  */
 router.get('/player-cards', getPlayerCards);
+
+/**
+ * @swagger
+ * /reports/top-players:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Top players by discipline (pr_top_players_by_discipline)
+ *     parameters:
+ *       - in: query
+ *         name: discipline_id
+ *         schema: { type: integer, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, default: 5 }
+ *     responses:
+ *       200: { description: Top players list }
+ */
+router.get('/top-players', getTopPlayers);
 
 export default router;

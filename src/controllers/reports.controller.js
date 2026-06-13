@@ -8,6 +8,7 @@ export async function getStandings(req, res, next) {
     if (team_id) {
       rows = await prisma.$queryRaw`SELECT * FROM vw_team_standings WHERE team_id = ${Number(team_id)}`;
     } else if (discipline_id) {
+      // vw_team_standings вже має JOIN з disciplines, тому фільтруємо через teams
       rows = await prisma.$queryRaw`
         SELECT vs.* FROM vw_team_standings vs
         JOIN teams t ON vs.team_id = t.team_id
@@ -21,15 +22,22 @@ export async function getStandings(req, res, next) {
 
 export async function getMatchResults(req, res, next) {
   try {
-    const { tournament, date_from, date_to, limit = 50 } = req.query;
+    const { tournament, date_from, date_to, discipline_id, limit = 50 } = req.query;
     const conds = [];
-    if (tournament) conds.push(Prisma.sql`tournament LIKE ${'%' + tournament + '%'}`);
-    if (date_from)  conds.push(Prisma.sql`match_date >= ${new Date(date_from)}`);
-    if (date_to)    conds.push(Prisma.sql`match_date <= ${new Date(date_to + 'T23:59:59')}`);
+    if (tournament)    conds.push(Prisma.sql`vr.tournament LIKE ${'%' + tournament + '%'}`);
+    if (date_from)     conds.push(Prisma.sql`vr.match_date >= ${new Date(date_from)}`);
+    if (date_to)       conds.push(Prisma.sql`vr.match_date <= ${new Date(date_to + 'T23:59:59')}`);
+    if (discipline_id) conds.push(Prisma.sql`tn.discipline_id = ${Number(discipline_id)}`);
     const whereSql = conds.length ? Prisma.sql`WHERE ${Prisma.join(conds, ' AND ')}` : Prisma.empty;
+    // Приєднуємо tournaments для фільтрації по discipline_id
     const rows = await prisma.$queryRaw`
-      SELECT * FROM vw_match_results ${whereSql}
-      ORDER BY match_date DESC LIMIT ${Number(limit)}`;
+      SELECT vr.*, d.name AS discipline
+      FROM vw_match_results vr
+      JOIN matches m   ON vr.match_id = m.match_id
+      JOIN tournaments tn ON m.tournament_id = tn.tournament_id
+      JOIN disciplines d  ON tn.discipline_id = d.discipline_id
+      ${whereSql}
+      ORDER BY vr.match_date DESC LIMIT ${Number(limit)}`;
     res.json(rows);
   } catch (err) { next(err); }
 }
@@ -98,6 +106,27 @@ export async function getKda(req, res, next) {
         ORDER BY kda DESC LIMIT ${Number(limit)}`;
     }
     res.json(rows);
+  } catch (err) { next(err); }
+}
+
+// Топ-гравці за дисципліною (pr_top_players_by_discipline). Для дашборду «Top Performers».
+export async function getTopPlayers(req, res, next) {
+  try {
+    const discipline = Number(req.query.discipline_id) || 1;
+    const limit = Number(req.query.limit) || 5;
+    const rows = await prisma.$queryRawUnsafe('CALL pr_top_players_by_discipline(?, ?)', discipline, limit);
+    const raw = Array.isArray(rows?.[0]) ? rows[0] : rows;
+    const mapped = (raw || [])
+      .filter(r => r && (r.nickname != null || r.f0 != null))
+      .map(r => ({
+        nickname: r.nickname ?? r.f0,
+        team:     r.team     ?? r.f1,
+        kills:    Number(r.k ?? r.f2 ?? 0),
+        deaths:   Number(r.d ?? r.f3 ?? 0),
+        assists:  Number(r.a ?? r.f4 ?? 0),
+        kda:      r.kda ?? r.f5,
+      }));
+    res.json(mapped);
   } catch (err) { next(err); }
 }
 
