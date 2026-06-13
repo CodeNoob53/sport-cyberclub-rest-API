@@ -9,7 +9,7 @@ export async function listTournamentParticipants(req, res, next) {
     if (team_id) where.team_id = Number(team_id);
     if (status) where.status = status;
     const [data, total] = await Promise.all([
-      prisma.tournament_participants.findMany({ where, skip, take: Number(limit) }),
+      prisma.tournament_participants.findMany({ where, skip, take: Number(limit), include: { teams: { select: { name: true } }, tournaments: { select: { name: true } } } }),
       prisma.tournament_participants.count({ where }),
     ]);
     res.json({ data, total, page: Number(page), limit: Number(limit) });

@@ -26,7 +26,10 @@ export async function getTournament(req, res, next) {
 
 export async function createTournament(req, res, next) {
   try {
-    const item = await prisma.tournaments.create({ data: req.body });
+    const data = { ...req.body };
+    if (data.start_date) data.start_date = new Date(data.start_date);
+    if (data.end_date)   data.end_date   = new Date(data.end_date);
+    const item = await prisma.tournaments.create({ data });
     res.status(201).json(item);
   } catch (err) { next(err); }
 }
@@ -34,7 +37,10 @@ export async function createTournament(req, res, next) {
 export async function updateTournament(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const item = await prisma.tournaments.update({ where: { tournament_id: id, deleted_at: null }, data: { ...req.body, updated_at: new Date() } });
+    const data = { ...req.body, updated_at: new Date() };
+    if (data.start_date) data.start_date = new Date(data.start_date);
+    if (data.end_date)   data.end_date   = new Date(data.end_date);
+    const item = await prisma.tournaments.update({ where: { tournament_id: id, deleted_at: null }, data });
     res.json(item);
   } catch (err) { next(err); }
 }

@@ -27,7 +27,15 @@ export async function getRosterMembership(req, res, next) {
 
 export async function createRosterMembership(req, res, next) {
   try {
-    const item = await prisma.roster_memberships.create({ data: req.body });
+    const { player_id, team_id, roster_status, start_date, end_date } = req.body;
+    const data = {
+      player_id: Number(player_id),
+      team_id: Number(team_id),
+      ...(roster_status && { roster_status }),
+      ...(start_date && { start_date: new Date(start_date) }),
+      ...(end_date && { end_date: new Date(end_date) }),
+    };
+    const item = await prisma.roster_memberships.create({ data });
     res.status(201).json(item);
   } catch (err) { next(err); }
 }
@@ -35,7 +43,15 @@ export async function createRosterMembership(req, res, next) {
 export async function updateRosterMembership(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const item = await prisma.roster_memberships.update({ where: { membership_id: id, deleted_at: null }, data: { ...req.body, updated_at: new Date() } });
+    const { team_id, roster_status, start_date, end_date } = req.body;
+    const data = {
+      updated_at: new Date(),
+      ...(team_id && { team_id: Number(team_id) }),
+      ...(roster_status && { roster_status }),
+      ...(start_date && { start_date: new Date(start_date) }),
+      ...(end_date && { end_date: new Date(end_date) }),
+    };
+    const item = await prisma.roster_memberships.update({ where: { membership_id: id, deleted_at: null }, data });
     res.json(item);
   } catch (err) { next(err); }
 }

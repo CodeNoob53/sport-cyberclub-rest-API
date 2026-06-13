@@ -55,14 +55,16 @@ export async function getTeamRoster(req, res, next) {
     const id = Number(req.params.id);
     const rows = await prisma.$queryRawUnsafe('CALL pr_team_roster(?)', id);
     const raw = Array.isArray(rows?.[0]) ? rows[0] : rows;
-    const mapped = raw.map(r => ({
-      player_id:     r.player_id   ?? r.f0,
-      full_name:     r.full_name   ?? r.f1,
-      nickname:      r.nickname    ?? r.f2,
-      role:          r.role        ?? r.f3,
-      roster_status: r.roster_status ?? r.f4,
-      rating:        r.rating      ?? r.f5,
-    }));
+    const mapped = (raw || [])
+      .filter(r => r && (r.player_id != null || r.f0 != null))
+      .map(r => ({
+        player_id:     r.player_id     ?? r.f0,
+        full_name:     r.full_name     ?? r.f1,
+        nickname:      r.nickname      ?? r.f2,
+        role:          r.role          ?? r.f3,
+        roster_status: r.roster_status ?? r.f4,
+        rating:        r.rating        ?? r.f5,
+      }));
     res.json(mapped);
   } catch (err) { next(err); }
 }
@@ -75,11 +77,11 @@ export async function getTeamStats(req, res, next) {
     const obj = Array.isArray(raw) ? raw[0] ?? null : raw;
     if (!obj) return res.json(null);
     const mapped = {
-      team_id:       obj.team_id      ?? obj.f0,
-      team_name:     obj.team_name    ?? obj.f1,
-      wins:          obj.wins         ?? obj.f2,
-      losses:        obj.losses       ?? obj.f3,
-      draws:         obj.draws        ?? obj.f4,
+      team_id:        obj.team_id        ?? obj.f0,
+      team_name:      obj.team_name      ?? obj.f1,
+      matches_played: obj.matches_played ?? obj.f2,
+      wins:           obj.wins           ?? obj.f3,
+      losses:         obj.losses         ?? obj.f4,
     };
     res.json(mapped);
   } catch (err) { next(err); }

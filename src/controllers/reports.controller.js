@@ -2,10 +2,15 @@ import prisma from '../../db.js';
 
 export async function getStandings(req, res, next) {
   try {
-    const { team_id } = req.query;
+    const { team_id, discipline_id } = req.query;
     let rows;
     if (team_id) {
       rows = await prisma.$queryRaw`SELECT * FROM vw_team_standings WHERE team_id = ${Number(team_id)}`;
+    } else if (discipline_id) {
+      rows = await prisma.$queryRaw`
+        SELECT vs.* FROM vw_team_standings vs
+        JOIN teams t ON vs.team_id = t.team_id
+        WHERE t.discipline_id = ${Number(discipline_id)}`;
     } else {
       rows = await prisma.$queryRaw`SELECT * FROM vw_team_standings`;
     }
@@ -41,12 +46,53 @@ export async function getAchievements(req, res, next) {
 
 export async function getKda(req, res, next) {
   try {
-    const { player_id, limit = 50 } = req.query;
+    const { player_id, discipline_id, limit = 50 } = req.query;
+    // Агрегат по гравцю: нік, команда, гра + сумарні K/D/A та KDA
     let rows;
     if (player_id) {
-      rows = await prisma.$queryRaw`SELECT * FROM match_players WHERE player_id = ${Number(player_id)} LIMIT ${Number(limit)}`;
+      rows = await prisma.$queryRaw`
+        SELECT p.player_id, p.nickname, t.name AS team, d.name AS discipline,
+               SUM(mp.kills) AS kills, SUM(mp.deaths) AS deaths, SUM(mp.assists) AS assists,
+               ROUND((SUM(mp.kills)+SUM(mp.assists))/NULLIF(SUM(mp.deaths),0),2) AS kda,
+               ROUND(AVG(mp.rating_in_match),2) AS rating
+        FROM match_players mp
+        JOIN match_teams mt ON mp.match_team_id = mt.match_team_id
+        JOIN tournament_participants tp ON mt.participant_id = tp.participant_id
+        JOIN teams t ON tp.team_id = t.team_id
+        JOIN disciplines d ON t.discipline_id = d.discipline_id
+        JOIN players p ON mp.player_id = p.player_id
+        WHERE p.player_id = ${Number(player_id)}
+        GROUP BY p.player_id, p.nickname, t.name, d.name
+        ORDER BY kda DESC LIMIT ${Number(limit)}`;
+    } else if (discipline_id) {
+      rows = await prisma.$queryRaw`
+        SELECT p.player_id, p.nickname, t.name AS team, d.name AS discipline,
+               SUM(mp.kills) AS kills, SUM(mp.deaths) AS deaths, SUM(mp.assists) AS assists,
+               ROUND((SUM(mp.kills)+SUM(mp.assists))/NULLIF(SUM(mp.deaths),0),2) AS kda,
+               ROUND(AVG(mp.rating_in_match),2) AS rating
+        FROM match_players mp
+        JOIN match_teams mt ON mp.match_team_id = mt.match_team_id
+        JOIN tournament_participants tp ON mt.participant_id = tp.participant_id
+        JOIN teams t ON tp.team_id = t.team_id
+        JOIN disciplines d ON t.discipline_id = d.discipline_id
+        JOIN players p ON mp.player_id = p.player_id
+        WHERE d.discipline_id = ${Number(discipline_id)}
+        GROUP BY p.player_id, p.nickname, t.name, d.name
+        ORDER BY kda DESC LIMIT ${Number(limit)}`;
     } else {
-      rows = await prisma.$queryRaw`SELECT * FROM match_players LIMIT ${Number(limit)}`;
+      rows = await prisma.$queryRaw`
+        SELECT p.player_id, p.nickname, t.name AS team, d.name AS discipline,
+               SUM(mp.kills) AS kills, SUM(mp.deaths) AS deaths, SUM(mp.assists) AS assists,
+               ROUND((SUM(mp.kills)+SUM(mp.assists))/NULLIF(SUM(mp.deaths),0),2) AS kda,
+               ROUND(AVG(mp.rating_in_match),2) AS rating
+        FROM match_players mp
+        JOIN match_teams mt ON mp.match_team_id = mt.match_team_id
+        JOIN tournament_participants tp ON mt.participant_id = tp.participant_id
+        JOIN teams t ON tp.team_id = t.team_id
+        JOIN disciplines d ON t.discipline_id = d.discipline_id
+        JOIN players p ON mp.player_id = p.player_id
+        GROUP BY p.player_id, p.nickname, t.name, d.name
+        ORDER BY kda DESC LIMIT ${Number(limit)}`;
     }
     res.json(rows);
   } catch (err) { next(err); }

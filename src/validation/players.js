@@ -26,4 +26,5 @@ export const listPlayersSchema = Joi.object({
   nickname: Joi.string().max(50).optional(),
   nationality: Joi.string().max(100).optional(),
   minRating: Joi.number().min(0).max(100).optional(),
+  discipline_id: Joi.number().integer().min(1).optional(),
 });

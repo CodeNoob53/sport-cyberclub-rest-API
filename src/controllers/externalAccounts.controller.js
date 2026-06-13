@@ -8,7 +8,7 @@ export async function listExternalAccounts(req, res, next) {
     if (player_id) where.player_id = Number(player_id);
     if (platform_id) where.platform_id = Number(platform_id);
     const [data, total] = await Promise.all([
-      prisma.external_accounts.findMany({ where, skip, take: Number(limit) }),
+      prisma.external_accounts.findMany({ where, skip, take: Number(limit), include: { external_platforms: { select: { name: true } } } }),
       prisma.external_accounts.count({ where }),
     ]);
     res.json({ data, total, page: Number(page), limit: Number(limit) });

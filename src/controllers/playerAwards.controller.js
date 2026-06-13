@@ -26,7 +26,22 @@ export async function getPlayerAward(req, res, next) {
 
 export async function createPlayerAward(req, res, next) {
   try {
-    const item = await prisma.player_awards.create({ data: req.body });
+    const { player_id, participant_id, match_id, map_id, award_type, award_scope, metric_value, awarded_at, notes, source, external_url, is_official } = req.body;
+    const data = {
+      player_id: Number(player_id),
+      award_type,
+      award_scope: award_scope || 'tournament',
+      awarded_at: awarded_at ? new Date(awarded_at) : new Date(),
+      ...(participant_id && { participant_id: Number(participant_id) }),
+      ...(match_id && { match_id: Number(match_id) }),
+      ...(map_id && { map_id: Number(map_id) }),
+      ...(metric_value !== undefined && metric_value !== '' && { metric_value: Number(metric_value) }),
+      ...(notes && { notes }),
+      ...(source && { source }),
+      ...(external_url && { external_url }),
+      ...(is_official !== undefined && { is_official: Boolean(is_official) }),
+    };
+    const item = await prisma.player_awards.create({ data });
     res.status(201).json(item);
   } catch (err) { next(err); }
 }
