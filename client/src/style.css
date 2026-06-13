@@ -583,6 +583,17 @@ td {
 .empty-state-title { font-size: 15px; font-weight: 600; color: var(--text-heading); }
 .empty-state-hint { font-size: 13px; color: var(--text-muted); margin-top: 4px; max-width: 360px; }
 
+/* ── Статус-дошка (kanban) ── */
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+.board-col { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.board-col-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.board-col-count { background: var(--bg); border-radius: 10px; padding: 1px 8px; font-size: 11px; color: var(--text-muted); }
+.board-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s; }
+.board-card:hover { border-color: var(--accent); }
+.board-card-title { font-weight: 600; font-size: 13px; color: var(--text-heading); }
+.board-card-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+@media (max-width: 860px) { .board { grid-template-columns: 1fr; } }
+
 /* ── Trend-індикатори на KPI-картках ── */
 .stat-trend { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
 .stat-trend.up   { color: var(--accent); }

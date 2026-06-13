@@ -6,6 +6,8 @@ import { renderMatches } from './pages/matches.js';
 import { renderTournaments } from './pages/tournaments.js';
 import { renderStaff } from './pages/staff.js';
 import { renderSponsors } from './pages/sponsors.js';
+import { renderTrainings } from './pages/trainings.js';
+import { renderEquipment } from './pages/equipment.js';
 import { renderReports } from './pages/reports.js';
 
 const PAGES = {
@@ -16,6 +18,8 @@ const PAGES = {
   tournaments: { title: 'Турніри', render: renderTournaments },
   staff:       { title: 'Персонал', render: renderStaff },
   sponsors:    { title: 'Спонсори', render: renderSponsors },
+  trainings:   { title: 'Тренування', render: renderTrainings },
+  equipment:   { title: 'Обладнання', render: renderEquipment },
   reports:     { title: 'Звіти',    render: renderReports },
 };
 

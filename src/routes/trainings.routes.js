@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { celebrate, Joi, Segments } from 'celebrate';
-import { listTrainings, getTraining, scheduleTraining, updateTraining, deleteTraining } from '../controllers/trainings.controller.js';
+import { listTrainings, getTraining, scheduleTraining, updateTraining, deleteTraining, getTrainingAttendance, setTrainingAttendance } from '../controllers/trainings.controller.js';
 
 const router = Router();
 
@@ -45,4 +45,53 @@ router.post('/', celebrate({
 }), scheduleTraining);
 router.patch('/:id', updateTraining);
 router.delete('/:id', deleteTraining);
+
+/**
+ * @swagger
+ * /trainings/{id}/attendance:
+ *   get:
+ *     tags: [Trainings]
+ *     summary: Roster players with their attendance status for a session
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200: { description: Attendance list }
+ *   put:
+ *     tags: [Trainings]
+ *     summary: Bulk upsert attendance for a session
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               records:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     player_id: { type: integer }
+ *                     status: { type: string, enum: [present, absent, excused] }
+ *     responses:
+ *       200: { description: Updated }
+ */
+router.get('/:id/attendance', getTrainingAttendance);
+router.put('/:id/attendance', celebrate({
+  [Segments.BODY]: Joi.object({
+    records: Joi.array().items(Joi.object({
+      player_id: Joi.number().integer().required(),
+      status: Joi.string().valid('present', 'absent', 'excused').required(),
+    })).required(),
+  }),
+}), setTrainingAttendance);
+
 export default router;
