@@ -3,28 +3,40 @@ import { esc, fmtDate } from './dashboard.js';
 import Chart from 'chart.js/auto';
 
 let activeTab = 'standings';
+let disciplineId = '';
 const charts = {};
 
+// Звіти, які мають розподіл по іграх (дисциплінах)
+const DISC_TABS = ['standings', 'kda'];
+
 export async function renderReports(container) {
+  let disciplines = [];
+  try { disciplines = (await api('/disciplines?limit=100&sort=name&order=asc')).data || []; } catch (_) {}
+
   container.innerHTML = `
-    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
       ${[
         ['standings','Рейтинг команд'],
         ['kda','KDA гравців'],
         ['match-results','Результати матчів'],
         ['achievements','Досягнення'],
       ].map(([k,l]) => `<button class="btn btn-outline ${activeTab===k?'btn-active-tab':''}" data-tab="${k}">${l}</button>`).join('')}
+      <select class="form-select" id="fReportDisc" style="width:180px;margin-left:auto">
+        <option value="">Всі ігри</option>
+        ${disciplines.map(d => `<option value="${d.discipline_id}" ${String(disciplineId)===String(d.discipline_id)?'selected':''}>${esc(d.name)}</option>`).join('')}
+      </select>
     </div>
     <div id="reportContent"></div>
   `;
 
-  // highlight active tab
+  // highlight active tab + показуємо фільтр гри лише для релевантних вкладок
   const updateTabStyles = () => {
     container.querySelectorAll('[data-tab]').forEach(btn => {
       btn.style.background = btn.dataset.tab === activeTab ? 'var(--accent-dim)' : '';
       btn.style.borderColor = btn.dataset.tab === activeTab ? 'var(--accent)' : '';
       btn.style.color = btn.dataset.tab === activeTab ? 'var(--accent)' : '';
     });
+    container.querySelector('#fReportDisc').style.visibility = DISC_TABS.includes(activeTab) ? 'visible' : 'hidden';
   };
   updateTabStyles();
 
@@ -36,7 +48,16 @@ export async function renderReports(container) {
     };
   });
 
+  container.querySelector('#fReportDisc').onchange = (e) => {
+    disciplineId = e.target.value;
+    loadReport(container.querySelector('#reportContent'));
+  };
+
   loadReport(container.querySelector('#reportContent'));
+}
+
+function discQuery(prefix = '?') {
+  return disciplineId ? `${prefix}discipline_id=${disciplineId}` : '';
 }
 
 async function loadReport(el) {
@@ -57,7 +78,7 @@ async function loadReport(el) {
 }
 
 async function renderStandings(el) {
-  const rows = await api('/reports/standings');
+  const rows = await api(`/reports/standings${discQuery()}`);
   if (!rows.length) { el.innerHTML = '<div class="empty">Немає даних</div>'; return; }
 
   el.innerHTML = `
@@ -116,8 +137,10 @@ async function renderStandings(el) {
 }
 
 async function renderKda(el) {
-  const rows = await api('/reports/kda?limit=30');
+  const rows = await api(`/reports/kda?limit=30${discQuery('&')}`);
   if (!rows.length) { el.innerHTML = '<div class="empty">Немає даних</div>'; return; }
+  const nickMap = {};
+  rows.forEach(r => { nickMap[r.player_id] = r.nickname; });
 
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
@@ -143,28 +166,30 @@ async function renderKda(el) {
   `;
 
   const top = rows.slice(0,12);
-  const nicks = top.map(r=>esc(r.nickname||r.player_nick||String(r.player_id)));
+  const nicks = top.map(r=>esc(r.nickname||r.player_nick||nickMap[r.player_id]||'P'+r.player_id));
 
   charts.kda = new Chart(document.getElementById('chartKda'), {
     type: 'bar',
     data: {
       labels: nicks,
       datasets: [
-        { label: 'Kills', data: top.map(r=>r.kills||r.k||0), backgroundColor:'rgba(0,229,160,0.7)' },
-        { label: 'Deaths', data: top.map(r=>r.deaths||r.d||0), backgroundColor:'rgba(255,77,109,0.7)' },
-        { label: 'Assists', data: top.map(r=>r.assists||r.a||0), backgroundColor:'rgba(255,209,102,0.7)' },
+        { label: 'Kills',   data: top.map(r=>Number(r.kills||r.k||0)),   backgroundColor:'rgba(0,229,160,0.7)' },
+        { label: 'Deaths',  data: top.map(r=>Number(r.deaths||r.d||0)),  backgroundColor:'rgba(255,77,109,0.7)' },
+        { label: 'Assists', data: top.map(r=>Number(r.assists||r.a||0)), backgroundColor:'rgba(255,209,102,0.7)' },
       ],
     },
     options: { ...chartOpts(), plugins: { legend: { labels: { color: '#c8cad8' } } } },
   });
 
+  const radarTop = rows.slice(0,8);
+  const radarNicks = radarTop.map(r=>esc(r.nickname||r.player_nick||nickMap[r.player_id]||'P'+r.player_id));
   charts.rating = new Chart(document.getElementById('chartRating'), {
     type: 'radar',
     data: {
-      labels: nicks.slice(0,8),
-      datasets: [{ label: 'Rating', data: top.slice(0,8).map(r=>Number(r.rating||0)), backgroundColor:'rgba(0,229,160,0.15)', borderColor:'#00e5a0', pointBackgroundColor:'#00e5a0' }],
+      labels: radarNicks,
+      datasets: [{ label: 'Rating', data: radarTop.map(r=>Number(r.rating_in_match||r.rating||0)), backgroundColor:'rgba(0,229,160,0.15)', borderColor:'#00e5a0', pointBackgroundColor:'#00e5a0' }],
     },
-    options: { scales: { r: { grid: { color:'#252737' }, ticks: { color:'#6b6e85' }, pointLabels:{ color:'#c8cad8' } } }, plugins:{ legend:{ labels:{ color:'#c8cad8' } } } },
+    options: { scales: { r: { grid: { color:'#252737' }, ticks: { color:'#ffffff', backdropColor:'transparent' }, pointLabels:{ color:'#c8cad8' } } }, plugins:{ legend:{ labels:{ color:'#c8cad8' } } } },
   });
 }
 
@@ -175,7 +200,7 @@ async function renderMatchResults(el) {
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
       <div class="chart-card">
-        <div class="chart-title">Матчі по статусу</div>
+        <div class="chart-title">Результати матчів (W/L/D)</div>
         <canvas id="chartStatus" height="260"></canvas>
       </div>
     </div>
@@ -186,13 +211,16 @@ async function renderMatchResults(el) {
     </table></div>
   `;
 
-  const statuses = {};
-  rows.forEach(r => { const s = r.status||'unknown'; statuses[s]=(statuses[s]||0)+1; });
+  let wins = 0, losses = 0, draws = 0;
+  rows.forEach(r => {
+    const a = Number(r.score_a ?? 0), b = Number(r.score_b ?? 0);
+    if (a > b) wins++; else if (a < b) losses++; else draws++;
+  });
   charts.status = new Chart(document.getElementById('chartStatus'), {
     type: 'doughnut',
     data: {
-      labels: Object.keys(statuses),
-      datasets: [{ data: Object.values(statuses), backgroundColor: ['rgba(0,229,160,0.7)','rgba(77,159,255,0.7)','rgba(255,77,109,0.7)'] }],
+      labels: ['Перемоги', 'Поразки', 'Нічиї'],
+      datasets: [{ data: [wins, losses, draws], backgroundColor: ['rgba(0,229,160,0.7)','rgba(255,77,109,0.7)','rgba(255,209,102,0.7)'] }],
     },
     options: { plugins: { legend: { labels: { color:'#c8cad8' } } } },
   });
@@ -205,7 +233,7 @@ async function renderAchievements(el) {
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
       <div class="chart-card">
-        <div class="chart-title">Досягнення по категоріях</div>
+        <div class="chart-title">Медалі по типу</div>
         <canvas id="chartAch" height="260"></canvas>
       </div>
     </div>
@@ -216,13 +244,13 @@ async function renderAchievements(el) {
     </table></div>
   `;
 
-  const cats = {};
-  rows.forEach(r => { const c=r.category||'other'; cats[c]=(cats[c]||0)+1; });
+  const medals = { gold: 0, silver: 0, bronze: 0 };
+  rows.forEach(r => { if (r.medal in medals) medals[r.medal]++; });
   charts.ach = new Chart(document.getElementById('chartAch'), {
     type: 'pie',
     data: {
-      labels: Object.keys(cats),
-      datasets: [{ data: Object.values(cats), backgroundColor:['rgba(0,229,160,0.7)','rgba(77,159,255,0.7)','rgba(255,209,102,0.7)','rgba(255,77,109,0.7)'] }],
+      labels: ['🥇 Gold', '🥈 Silver', '🥉 Bronze'],
+      datasets: [{ data: [medals.gold, medals.silver, medals.bronze], backgroundColor:['rgba(255,215,0,0.8)','rgba(192,192,192,0.8)','rgba(205,127,50,0.8)'] }],
     },
     options: { plugins: { legend: { labels: { color:'#c8cad8' } } } },
   });
