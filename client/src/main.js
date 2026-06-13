@@ -44,6 +44,57 @@ document.querySelectorAll('.nav-link').forEach(a => {
   });
 });
 
+// ── Глобальний пошук ──
+(function initGlobalSearch() {
+  const input = document.getElementById('globalSearch');
+  const box = document.getElementById('globalSearchResults');
+  if (!input || !box) return;
+
+  let timer;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const goto = (hash) => {
+    box.classList.add('hidden');
+    input.value = '';
+    location.hash = hash;
+    const page = hash.slice(1).split('?')[0];
+    navigate(PAGES[page] ? page : 'dashboard', true);
+  };
+
+  const render = ({ players = [], teams = [], tournaments = [] }) => {
+    const groups = [];
+    if (players.length) groups.push(`<div class="gs-group-title">Гравці</div>` +
+      players.map(p => `<div class="gs-item" data-go="#players?nickname=${encodeURIComponent(p.nickname)}">
+        <span class="gs-item-title">${esc(p.nickname)}</span><span class="gs-item-sub">${esc(p.full_name)}</span></div>`).join(''));
+    if (teams.length) groups.push(`<div class="gs-group-title">Команди</div>` +
+      teams.map(t => `<div class="gs-item" data-go="#teams?name=${encodeURIComponent(t.name)}">
+        <span class="gs-item-title">${esc(t.name)}</span><span class="gs-item-sub">${esc(t.discipline)}</span></div>`).join(''));
+    if (tournaments.length) groups.push(`<div class="gs-group-title">Турніри</div>` +
+      tournaments.map(t => `<div class="gs-item" data-go="#tournaments?name=${encodeURIComponent(t.name)}">
+        <span class="gs-item-title">${esc(t.name)}</span></div>`).join(''));
+    box.innerHTML = groups.length ? groups.join('') : '<div class="gs-empty">Нічого не знайдено</div>';
+    box.classList.remove('hidden');
+    box.querySelectorAll('[data-go]').forEach(el => { el.onclick = () => goto(el.dataset.go); });
+  };
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { box.classList.add('hidden'); return; }
+    timer = setTimeout(async () => {
+      try {
+        const data = await api(`/extras/search?q=${encodeURIComponent(q)}`);
+        render(data);
+      } catch (_) { box.classList.add('hidden'); }
+    }, 300);
+  });
+
+  // Закриття при кліку поза пошуком
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.global-search')) box.classList.add('hidden');
+  });
+})();
+
 // ── URL-стан фільтрів ──
 // Hash формат: #page?key=val&key2=val2 — шарабельні посилання на зріз даних.
 export function getUrlParams() {

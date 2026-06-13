@@ -1,5 +1,8 @@
 import { api, openModal, closeModal, showToast, downloadCSV, emptyState, getUrlParams, setUrlParams } from '../main.js';
 import { playerCard, statusBadge, fmtDate, esc } from './dashboard.js';
+import Chart from 'chart.js/auto';
+
+let detailChart = null;
 
 let state = { page: 1, limit: 16, sort: 'rating', order: 'desc', nickname: '', nationality: '', disciplineId: '' };
 
@@ -200,73 +203,176 @@ function scopeLabel(s) { return AWARD_SCOPES[s] || s; }
 
 async function showPlayerDetail(id, container) {
   try {
-    const [p, awardsData, membershipData, accountsData] = await Promise.all([
+    const [p, awardsData, membershipData, accountsData, contractsData, statsRows] = await Promise.all([
       api(`/players/${id}`),
       api(`/player-awards?player_id=${id}&limit=20`).catch(() => ({ data: [] })),
       api(`/roster-memberships?player_id=${id}&limit=1`).catch(() => ({ data: [] })),
       api(`/external-accounts?player_id=${id}&limit=10`).catch(() => ({ data: [] })),
+      api(`/player-contracts?player_id=${id}&limit=50`).catch(() => ({ data: [] })),
+      api(`/extras/match-map-players?player_id=${id}&limit=200`).then(r => r.data || []).catch(() => []),
     ]);
-    const awards = awardsData.data || [];
-    const membership = membershipData.data?.[0] || null;
-    const accounts = accountsData.data || [];
-
-    openModal(`
-      <div class="modal-title">&#128100; ${esc(p.nickname || p.player_id)}</div>
-      <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px;margin-bottom:16px">
-        <span style="color:var(--text-muted)">Ім'я:</span><span>${esc(p.full_name)}</span>
-        <span style="color:var(--text-muted)">Нік:</span><span>${esc(p.nickname)}</span>
-        <span style="color:var(--text-muted)">Країна:</span><span>${esc(p.nationality||'—')}</span>
-        <span style="color:var(--text-muted)">Рейтинг:</span><span style="color:var(--accent);font-weight:700">${Number(p.rating||0).toFixed(2)}</span>
-        <span style="color:var(--text-muted)">Дата нар.:</span><span>${fmtDate(p.dob)}</span>
-        ${p.team_name ? `<span style="color:var(--text-muted)">Команда:</span><span>${esc(p.team_name)}</span>` : ''}
-        ${p.discipline ? `<span style="color:var(--text-muted)">Дисципліна:</span><span>${esc(p.discipline)}</span>` : ''}
-        ${p.current_role ? `<span style="color:var(--text-muted)">Роль:</span><span>${esc(p.current_role)}</span>` : ''}
-        ${membership ? `<span style="color:var(--text-muted)">Ростер:</span><span>${statusBadge(membership.roster_status)} <span style="color:var(--text-muted);font-size:11px">з ${fmtDate(membership.start_date)}</span></span>` : ''}
-        ${p.salary != null ? `<span style="color:var(--text-muted)">Зарплата:</span><span>$${Number(p.salary).toLocaleString()}/міс</span>` : ''}
-        ${p.faceit_account ? `<span style="color:var(--text-muted)">FACEIT:</span><span>${esc(p.faceit_account)}</span>` : ''}
-        ${p.bio ? `<span style="color:var(--text-muted)">Біо:</span><span style="grid-column:2">${esc(p.bio)}</span>` : ''}
-      </div>
-      ${accounts.length ? `
-        <div class="section-title" style="font-size:11px;margin-bottom:8px">ЗОВНІШНІ АКАУНТИ</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
-          ${accounts.map(a => `
-            <span class="badge badge-blue" title="${esc(a.external_id)}">
-              ${esc(a.external_platforms?.name || 'Platform #' + a.platform_id)}: ${esc(a.username || a.external_id)}
-              ${a.is_primary ? ' ★' : ''}${a.verified_at ? ' ✓' : ''}
-            </span>`).join('')}
-        </div>` : ''}
-      ${awards.length ? `
-        <div class="section-title" style="font-size:11px;margin-bottom:8px">НАГОРОДИ</div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px">
-          ${awards.map(a => `
-            <div style="display:flex;align-items:flex-start;gap:8px;font-size:12px;padding:6px 8px;background:var(--card);border-radius:6px;border:1px solid var(--border)">
-              <span style="font-size:18px;line-height:1">${awardIcon(a.award_type)}</span>
-              <div>
-                <div style="font-weight:600;color:var(--text-heading)">${awardLabel(a.award_type)}
-                  <span style="font-weight:400;color:var(--text-muted);margin-left:4px">(${scopeLabel(a.award_scope)})</span>
-                  ${a.metric_value ? `<span style="color:var(--accent);margin-left:6px">${esc(a.metric_value)}</span>` : ''}
-                </div>
-                ${a.notes ? `<div style="color:var(--text-muted);margin-top:2px">${esc(a.notes)}</div>` : ''}
-                <div style="color:var(--text-muted);font-size:11px;margin-top:2px">${fmtDate(a.awarded_at)}</div>
-              </div>
-            </div>`).join('')}
-        </div>` : ''}
-      <button class="btn btn-outline btn-sm" id="modalAddAward" style="margin-bottom:12px">+ Додати нагороду</button>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-outline btn-sm" id="modalEdit">Редагувати</button>
-        <button class="btn btn-danger btn-sm" id="modalDelete">Видалити</button>
-      </div>
-    `);
-    document.getElementById('modalEdit').onclick = () => { closeModal(); showPlayerForm(p, container); };
-    document.getElementById('modalDelete').onclick = async () => {
-      if (!confirm(`Видалити гравця ${p.nickname}?`)) return;
-      try {
-        await api(`/players/${id}`, { method: 'DELETE' });
-        closeModal(); showToast('Гравця видалено'); loadPlayers(container);
-      } catch (e) { showToast(e.message, true); }
+    const ctx = {
+      p,
+      awards: awardsData.data || [],
+      membership: membershipData.data?.[0] || null,
+      accounts: accountsData.data || [],
+      contracts: contractsData.data || [],
+      stats: statsRows,
     };
-    document.getElementById('modalAddAward').onclick = () => showAwardForm(id, container);
+
+    const TABS = [
+      ['stats', 'Огляд'],
+      ['matches', 'Історія матчів'],
+      ['contracts', 'Контракти'],
+      ['awards', 'Нагороди'],
+      ['accounts', 'Акаунти'],
+    ];
+    let activeTab = 'stats';
+
+    const renderModal = () => {
+      openModal(`
+        <div class="modal-title">&#128100; ${esc(p.nickname || p.player_id)}</div>
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">
+          <div class="player-avatar" style="width:48px;height:48px;font-size:20px">${esc((p.nickname||'?')[0])}</div>
+          <div>
+            <div style="font-weight:600;color:var(--text-heading)">${esc(p.full_name)}</div>
+            <div style="font-size:12px;color:var(--text-muted)">${esc(p.nationality||'—')}${p.team_name ? ' · ' + esc(p.team_name) : ''}${p.current_role ? ' · ' + esc(p.current_role) : ''}</div>
+          </div>
+          <div style="margin-left:auto;text-align:right">
+            <div style="color:var(--accent);font-weight:800;font-size:22px;line-height:1">${Number(p.rating||0).toFixed(2)}</div>
+            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase">рейтинг</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px">
+          ${TABS.map(([k,l]) => `<button class="btn btn-sm ${k===activeTab?'btn-primary':'btn-outline'}" data-ptab="${k}">${l}</button>`).join('')}
+        </div>
+        <div id="ptabContent" style="min-height:160px"></div>
+        <div style="display:flex;gap:8px;margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
+          <button class="btn btn-outline btn-sm" id="modalEdit">Редагувати</button>
+          <button class="btn btn-danger btn-sm" id="modalDelete">Видалити</button>
+        </div>
+      `);
+
+      document.querySelectorAll('[data-ptab]').forEach(btn => {
+        btn.onclick = () => { activeTab = btn.dataset.ptab; renderModal(); };
+      });
+      document.getElementById('modalEdit').onclick = () => { closeModal(); showPlayerForm(p, container); };
+      document.getElementById('modalDelete').onclick = async () => {
+        if (!confirm(`Видалити гравця ${p.nickname}?`)) return;
+        try {
+          await api(`/players/${id}`, { method: 'DELETE' });
+          closeModal(); showToast('Гравця видалено'); loadPlayers(container);
+        } catch (e) { showToast(e.message, true); }
+      };
+
+      renderPlayerTab(activeTab, document.getElementById('ptabContent'), ctx, id, container);
+    };
+
+    renderModal();
   } catch (err) { showToast(err.message, true); }
+}
+
+// Рендер вмісту активної вкладки картки гравця
+function renderPlayerTab(tab, el, ctx, id, container) {
+  if (detailChart) { detailChart.destroy(); detailChart = null; }
+  const { p, awards, membership, accounts, contracts, stats } = ctx;
+
+  if (tab === 'stats') {
+    // Агрегати з історії карт
+    const maps = stats.length;
+    const sum = stats.reduce((a, s) => ({
+      k: a.k + Number(s.kills || 0), d: a.d + Number(s.deaths || 0),
+      ast: a.ast + Number(s.assists || 0), r: a.r + Number(s.rating || 0),
+    }), { k: 0, d: 0, ast: 0, r: 0 });
+    const kda = sum.d ? ((sum.k + sum.ast) / sum.d).toFixed(2) : '—';
+    const avgR = maps ? (sum.r / maps).toFixed(2) : '—';
+
+    el.innerHTML = `
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+        <div class="stat-tile"><span class="value">${sum.k}</span><span class="label">Kills</span></div>
+        <div class="stat-tile"><span class="value">${sum.d}</span><span class="label">Deaths</span></div>
+        <div class="stat-tile"><span class="value">${sum.ast}</span><span class="label">Assists</span></div>
+        <div class="stat-tile"><span class="value">${kda}</span><span class="label">KDA</span></div>
+      </div>
+      ${maps ? `<div class="chart-card"><canvas id="pRadar" height="220"></canvas></div>` :
+        '<div style="font-size:13px;color:var(--text-muted);padding:8px 0">Немає зіграних карт для статистики</div>'}
+      ${p.bio ? `<div style="font-size:13px;color:var(--text-muted);margin-top:12px"><b style="color:var(--text-heading)">Біо:</b> ${esc(p.bio)}</div>` : ''}
+    `;
+    if (maps) {
+      // Нормалізуємо метрики до 0..100 для радара
+      const perMap = (v) => v / maps;
+      detailChart = new Chart(document.getElementById('pRadar'), {
+        type: 'radar',
+        data: {
+          labels: ['Kills/карта', 'Assists/карта', 'Виживання', 'Рейтинг', 'Стабільність'],
+          datasets: [{
+            label: p.nickname,
+            data: [
+              Math.min(perMap(sum.k) / 30 * 100, 100),
+              Math.min(perMap(sum.ast) / 15 * 100, 100),
+              Math.min((1 - perMap(sum.d) / 30) * 100, 100),
+              Math.min(Number(avgR) / 1.5 * 100, 100),
+              Math.min(Number(avgR) / 1.2 * 100, 100),
+            ],
+            backgroundColor: 'rgba(0,229,160,0.15)', borderColor: '#00e5a0', pointBackgroundColor: '#00e5a0',
+          }],
+        },
+        options: { scales: { r: { grid: { color: '#252737' }, angleLines: { color: '#252737' }, ticks: { display: false }, pointLabels: { color: '#c8cad8', font: { size: 11 } } } }, plugins: { legend: { display: false } } },
+      });
+    }
+  } else if (tab === 'matches') {
+    el.innerHTML = stats.length ? `
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Матч</th><th>Карта</th><th>Команда</th><th>K</th><th>D</th><th>A</th><th>Rating</th></tr></thead>
+        <tbody>${stats.slice(0, 50).map(s => `<tr>
+          <td>#${s.match_id}</td><td>${esc(s.map_name||'—')}</td><td>${esc(s.team||'—')}</td>
+          <td class="kda"><span class="k">${s.kills}</span></td>
+          <td class="kda"><span class="d">${s.deaths}</span></td>
+          <td class="kda"><span class="a">${s.assists}</span></td>
+          <td style="color:var(--accent)">${s.rating!=null?Number(s.rating).toFixed(2):'—'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : emptyState({ icon: '🎮', title: 'Немає історії матчів', hint: 'Статистика з’явиться після зіграних карт.' });
+  } else if (tab === 'contracts') {
+    // Version-history timeline контрактів (temporal-дані)
+    el.innerHTML = contracts.length ? `
+      <div style="position:relative;padding-left:18px">
+        ${contracts.map(c => `
+          <div style="position:relative;padding:0 0 14px 14px;border-left:2px solid var(--border)">
+            <span style="position:absolute;left:-7px;top:2px;width:12px;height:12px;border-radius:50%;background:${c.status==='active'?'var(--accent)':'var(--text-muted)'}"></span>
+            <div style="font-weight:600;color:var(--text-heading)">${esc(c.role||'—')} ${statusBadge(c.status)}</div>
+            <div style="font-size:12px;color:var(--text-muted)">$${Number(c.salary).toLocaleString()}/міс · команда #${c.team_id}</div>
+            <div style="font-size:11px;color:var(--text-muted)">${fmtDate(c.start_date)} → ${c.end_date ? fmtDate(c.end_date) : 'тепер'}</div>
+          </div>`).join('')}
+      </div>` : emptyState({ icon: '📄', title: 'Контрактів немає' });
+  } else if (tab === 'awards') {
+    el.innerHTML = `
+      ${awards.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+        ${awards.map(a => `
+          <div style="display:flex;align-items:flex-start;gap:8px;font-size:12px;padding:6px 8px;background:var(--card);border-radius:6px;border:1px solid var(--border)">
+            <span style="font-size:18px;line-height:1">${awardIcon(a.award_type)}</span>
+            <div>
+              <div style="font-weight:600;color:var(--text-heading)">${awardLabel(a.award_type)}
+                <span style="font-weight:400;color:var(--text-muted);margin-left:4px">(${scopeLabel(a.award_scope)})</span>
+                ${a.metric_value ? `<span style="color:var(--accent);margin-left:6px">${esc(a.metric_value)}</span>` : ''}
+              </div>
+              ${a.notes ? `<div style="color:var(--text-muted);margin-top:2px">${esc(a.notes)}</div>` : ''}
+              <div style="color:var(--text-muted);font-size:11px;margin-top:2px">${fmtDate(a.awarded_at)}</div>
+            </div>
+          </div>`).join('')}
+      </div>` : '<div style="font-size:13px;color:var(--text-muted);padding:8px 0;margin-bottom:8px">Нагород ще немає</div>'}
+      <button class="btn btn-outline btn-sm" id="modalAddAward">+ Додати нагороду</button>`;
+    const add = el.querySelector('#modalAddAward');
+    if (add) add.onclick = () => showAwardForm(id, container);
+  } else if (tab === 'accounts') {
+    el.innerHTML = accounts.length ? `
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${accounts.map(a => `
+          <span class="badge badge-blue" title="${esc(a.external_id)}">
+            ${esc(a.external_platforms?.name || 'Platform #' + a.platform_id)}: ${esc(a.username || a.external_id)}
+            ${a.is_primary ? ' ★' : ''}${a.verified_at ? ' ✓' : ''}
+          </span>`).join('')}
+      </div>` : emptyState({ icon: '🔗', title: 'Прив’язаних акаунтів немає' });
+  }
 }
 
 function showAwardForm(playerId, container) {
