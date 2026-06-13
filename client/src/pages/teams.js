@@ -1,4 +1,4 @@
-import { api, openModal, closeModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast, getUrlParams } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 12, name: '', status: '', discipline_id: '' };
@@ -13,6 +13,8 @@ function teamInitials(name) {
 }
 
 export async function renderTeams(container) {
+  const urlp = getUrlParams();
+  if (urlp.name) state.name = urlp.name;
   let disciplines = [];
   try { disciplines = (await api('/disciplines?limit=100')).data || []; } catch (_) {}
 

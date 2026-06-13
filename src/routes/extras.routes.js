@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   listTournamentResults, listAchievements, listCoachProfiles,
   listExternalPlatforms, listTrainingAttendance, listMatchMapPlayers, listMatchMapTeams,
+  globalSearch,
 } from '../controllers/extras.controller.js';
 
 const router = Router();
@@ -110,5 +111,20 @@ router.get('/match-map-players', listMatchMapPlayers);
  *       200: { description: Map sides }
  */
 router.get('/match-map-teams', listMatchMapTeams);
+
+/**
+ * @swagger
+ * /extras/search:
+ *   get:
+ *     tags: [Extras]
+ *     summary: Global search across players, teams, tournaments
+ *     parameters:
+ *       - in: query
+ *         name: q
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Grouped search results }
+ */
+router.get('/search', globalSearch);
 
 export default router;

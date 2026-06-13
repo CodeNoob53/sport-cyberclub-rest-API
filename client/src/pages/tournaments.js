@@ -1,9 +1,11 @@
-import { api, openModal, closeModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast, getUrlParams } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 15, name: '' };
 
 export async function renderTournaments(container) {
+  const urlp = getUrlParams();
+  if (urlp.name) state.name = urlp.name;
   container.innerHTML = `
     <div class="filter-bar">
       <input class="form-input" style="width:220px" id="fName" placeholder="Пошук за назвою..." value="${esc(state.name)}">

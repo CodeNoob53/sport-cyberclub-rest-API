@@ -94,6 +94,31 @@ export async function listMatchMapPlayers(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// Глобальний пошук: гравці / команди / турніри одним запитом
+export async function globalSearch(req, res, next) {
+  try {
+    const q = (req.query.q || '').trim();
+    if (q.length < 2) return res.json({ players: [], teams: [], tournaments: [] });
+    const like = '%' + q + '%';
+    const [players, teams, tournaments] = await Promise.all([
+      prisma.$queryRaw`
+        SELECT player_id, nickname, full_name FROM players
+        WHERE deleted_at IS NULL AND (nickname LIKE ${like} OR full_name LIKE ${like})
+        ORDER BY nickname LIMIT 6`,
+      prisma.$queryRaw`
+        SELECT t.team_id, t.name, d.name AS discipline FROM teams t
+        JOIN disciplines d ON t.discipline_id = d.discipline_id
+        WHERE t.deleted_at IS NULL AND t.name LIKE ${like}
+        ORDER BY t.name LIMIT 6`,
+      prisma.$queryRaw`
+        SELECT tournament_id, name, start_date FROM tournaments
+        WHERE deleted_at IS NULL AND name LIKE ${like}
+        ORDER BY start_date DESC LIMIT 6`,
+    ]);
+    res.json({ players, teams, tournaments });
+  } catch (err) { next(err); }
+}
+
 // Сторони карти (match_map_teams)
 export async function listMatchMapTeams(req, res, next) {
   try {
