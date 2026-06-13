@@ -4,6 +4,8 @@ import { renderPlayers } from './pages/players.js';
 import { renderTeams } from './pages/teams.js';
 import { renderMatches } from './pages/matches.js';
 import { renderTournaments } from './pages/tournaments.js';
+import { renderStaff } from './pages/staff.js';
+import { renderSponsors } from './pages/sponsors.js';
 import { renderReports } from './pages/reports.js';
 
 const PAGES = {
@@ -12,6 +14,8 @@ const PAGES = {
   teams:       { title: 'Команди',  render: renderTeams },
   matches:     { title: 'Матчі',    render: renderMatches },
   tournaments: { title: 'Турніри', render: renderTournaments },
+  staff:       { title: 'Персонал', render: renderStaff },
+  sponsors:    { title: 'Спонсори', render: renderSponsors },
   reports:     { title: 'Звіти',    render: renderReports },
 };
 
@@ -21,6 +25,7 @@ function navigate(page) {
   const content = document.getElementById('pageContent');
   content.innerHTML = '<div class="spinner"></div>';
   cfg.render(content);
+  location.hash = page;
 
   document.querySelectorAll('.nav-link').forEach(a => {
     a.classList.toggle('active', a.dataset.page === page);
@@ -65,4 +70,5 @@ export async function api(path, opts = {}) {
   return data;
 }
 
-navigate('dashboard');
+const initPage = location.hash.slice(1);
+navigate(PAGES[initPage] ? initPage : 'dashboard');
