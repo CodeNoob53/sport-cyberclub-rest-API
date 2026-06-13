@@ -2,12 +2,23 @@ import { api } from '../main.js';
 
 export async function renderDashboard(container) {
   try {
-    const [players, teams, tournaments, matches] = await Promise.all([
+    const [players, teams, tournaments, matches, standings] = await Promise.all([
       api('/players?limit=1'),
       api('/teams?limit=1'),
       api('/tournaments?limit=1'),
       api('/matches?limit=1'),
+      api('/reports/standings').catch(() => []),
     ]);
+
+    // Агрегований Win Rate клубу за всіма власними командами
+    let wins = 0, losses = 0, prize = 0;
+    (standings || []).forEach(s => {
+      wins += Number(s.wins || 0);
+      losses += Number(s.losses || 0);
+      prize += Number(s.total_prize || 0);
+    });
+    const total = wins + losses;
+    const winRate = total ? Math.round((wins / total) * 100) : null;
 
     container.innerHTML = `
       <div class="stats-grid">
@@ -26,6 +37,15 @@ export async function renderDashboard(container) {
         <div class="stat-tile">
           <span class="label">Матчі</span>
           <span class="value">${matches.total}</span>
+        </div>
+        <div class="stat-tile">
+          <span class="label">Win Rate клубу</span>
+          <span class="value">${winRate != null ? winRate + '%' : '—'}</span>
+          ${winRate != null ? `<span class="${trendClass(winRate)}">${trendArrow(winRate)} ${wins}П / ${losses}П</span>` : ''}
+        </div>
+        <div class="stat-tile">
+          <span class="label">Призові всього</span>
+          <span class="value">$${prize.toLocaleString()}</span>
         </div>
       </div>
 
@@ -85,6 +105,18 @@ export function playerCard(p) {
         ${p.nationality ? `<span class="badge badge-gray">${esc(p.nationality)}</span>` : ''}
       </div>
     </div>`;
+}
+
+// Trend-індикатор: зелений ↑ для win rate ≥50%, жовтий → ~50%, червоний ↓ нижче
+export function trendClass(winRate) {
+  if (winRate >= 55) return 'stat-trend up';
+  if (winRate >= 45) return 'stat-trend flat';
+  return 'stat-trend down';
+}
+export function trendArrow(winRate) {
+  if (winRate >= 55) return '▲';
+  if (winRate >= 45) return '▶';
+  return '▼';
 }
 
 export function statusBadge(status) {

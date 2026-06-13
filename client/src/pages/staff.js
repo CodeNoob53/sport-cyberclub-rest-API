@@ -1,4 +1,4 @@
-import { api, openModal, closeModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast, downloadCSV, emptyState } from '../main.js';
 import { fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 20, sort: 'full_name', order: 'asc', full_name: '' };
@@ -17,6 +17,7 @@ export async function renderStaff(container) {
         <option value="hire_date_desc" ${state.sort==='hire_date'&&state.order==='desc'?'selected':''}>За датою найму</option>
         <option value="salary_desc" ${state.sort==='salary'&&state.order==='desc'?'selected':''}>Зарплата ↓</option>
       </select>
+      <button class="btn btn-outline" id="btnExport">⤓ CSV</button>
       <button class="btn btn-outline" id="btnAdd">+ Додати співробітника</button>
     </div>
     <div id="staffContent"></div>
@@ -35,6 +36,16 @@ export async function renderStaff(container) {
   container.querySelector('#fName').oninput = debounce(applyFilters);
   container.querySelector('#fSort').onchange = applyFilters;
   container.querySelector('#btnAdd').onclick = () => showStaffForm(null, container);
+  container.querySelector('#btnExport').onclick = async () => {
+    try {
+      const data = await api(`/staff?limit=1000&sort=${state.sort}&order=${state.order}${state.full_name ? '&full_name=' + encodeURIComponent(state.full_name) : ''}`);
+      const rows = (data.data || []).map(s => ({
+        staff_id: s.staff_id, full_name: s.full_name, position: s.position,
+        hire_date: s.hire_date ? s.hire_date.split('T')[0] : '', salary: s.salary ?? '',
+      }));
+      downloadCSV(rows, 'staff.csv');
+    } catch (e) { showToast(e.message, true); }
+  };
 
   loadStaff(container);
 }
@@ -48,7 +59,15 @@ async function loadStaff(container) {
     const data = await api(`/staff?${q}`);
 
     if (!data.data.length) {
-      tc.innerHTML = '<div class="empty">Співробітників не знайдено</div>';
+      tc.innerHTML = emptyState({
+        icon: '🧑‍💼',
+        title: state.full_name ? 'Співробітників не знайдено' : 'Список персоналу порожній',
+        hint: state.full_name ? 'Спробуйте інший запит пошуку.' : 'Додайте першого співробітника клубу.',
+        actionLabel: state.full_name ? '' : '+ Додати співробітника',
+        actionId: 'emptyAddStaff',
+      });
+      const b = tc.querySelector('#emptyAddStaff');
+      if (b) b.onclick = () => showStaffForm(null, container);
     } else {
       tc.innerHTML = `<div class="table-wrapper"><table>
         <thead><tr>

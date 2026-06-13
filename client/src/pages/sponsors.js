@@ -1,4 +1,4 @@
-import { api, openModal, closeModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast, downloadCSV, emptyState } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 16, company_name: '' };
@@ -12,6 +12,7 @@ export async function renderSponsors(container) {
   container.innerHTML = `
     <div class="filter-bar" style="flex-wrap:wrap;gap:8px">
       <input class="form-input" style="width:240px" id="fName" placeholder="Пошук за компанією..." value="${esc(state.company_name)}">
+      <button class="btn btn-outline" id="btnExport">⤓ CSV</button>
       <button class="btn btn-outline" id="btnAdd">+ Додати спонсора</button>
     </div>
     <div id="sponsorsGrid" class="card-grid"></div>
@@ -25,6 +26,16 @@ export async function renderSponsors(container) {
   };
   container.querySelector('#fName').oninput = debounce(applyFilters);
   container.querySelector('#btnAdd').onclick = () => showSponsorForm(null, container);
+  container.querySelector('#btnExport').onclick = async () => {
+    try {
+      const data = await api(`/sponsors?limit=1000${state.company_name ? '&company_name=' + encodeURIComponent(state.company_name) : ''}`);
+      const rows = (data.data || []).map(s => ({
+        sponsor_id: s.sponsor_id, company_name: s.company_name, industry: s.industry || '',
+        contact_person: s.contact_person || '', contact_email: s.contact_email || '',
+      }));
+      downloadCSV(rows, 'sponsors.csv');
+    } catch (e) { showToast(e.message, true); }
+  };
 
   loadSponsors(container);
 }
@@ -38,7 +49,15 @@ async function loadSponsors(container) {
     const data = await api(`/sponsors?${q}`);
 
     if (!data.data.length) {
-      grid.innerHTML = '<div class="empty">Спонсорів не знайдено</div>';
+      grid.innerHTML = emptyState({
+        icon: '🤝',
+        title: state.company_name ? 'Спонсорів не знайдено' : 'Список спонсорів порожній',
+        hint: state.company_name ? 'Спробуйте інший запит пошуку.' : 'Додайте першого спонсора клубу.',
+        actionLabel: state.company_name ? '' : '+ Додати спонсора',
+        actionId: 'emptyAddSponsor',
+      });
+      const b = grid.querySelector('#emptyAddSponsor');
+      if (b) b.onclick = () => showSponsorForm(null, container);
     } else {
       grid.innerHTML = data.data.map(s => `
         <div class="team-card" data-id="${s.sponsor_id}" style="cursor:pointer">

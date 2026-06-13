@@ -58,6 +58,40 @@ export function showToast(msg, isError = false) {
   setTimeout(() => t.classList.add('hidden'), 3000);
 }
 
+// CSV export: масив об'єктів → завантаження файлу (поточний відфільтрований вигляд)
+export function downloadCSV(rows, filename = 'export.csv') {
+  if (!rows || !rows.length) { showToast('Немає даних для експорту', true); return; }
+  const headers = Object.keys(rows[0]);
+  const escape = (v) => {
+    if (v == null) return '';
+    const s = String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [
+    headers.join(','),
+    ...rows.map(r => headers.map(h => escape(r[h])).join(',')),
+  ].join('\r\n');
+  // BOM для коректної кирилиці в Excel
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Empty state з закликом до дії (Call to Action)
+export function emptyState({ icon = '📭', title = 'Поки що порожньо', hint = '', actionLabel = '', actionId = '' } = {}) {
+  return `
+    <div class="empty-state">
+      <div class="empty-state-icon">${icon}</div>
+      <div class="empty-state-title">${title}</div>
+      ${hint ? `<div class="empty-state-hint">${hint}</div>` : ''}
+      ${actionLabel ? `<button class="btn btn-primary btn-sm" id="${actionId}" style="margin-top:12px">${actionLabel}</button>` : ''}
+    </div>`;
+}
+
 // API helpers
 export async function api(path, opts = {}) {
   const res = await fetch(`/api${path}`, {

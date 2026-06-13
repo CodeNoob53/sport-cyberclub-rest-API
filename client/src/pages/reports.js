@@ -1,4 +1,4 @@
-import { api } from '../main.js';
+import { api, downloadCSV, emptyState } from '../main.js';
 import { esc, fmtDate } from './dashboard.js';
 import Chart from 'chart.js/auto';
 
@@ -60,6 +60,18 @@ function discQuery(prefix = '?') {
   return disciplineId ? `${prefix}discipline_id=${disciplineId}` : '';
 }
 
+// Рядок-заголовок таблиці з кнопкою CSV-експорту поточного вигляду
+function tableHeader(title, btnId) {
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <div class="section-title" style="margin-bottom:0">${title}</div>
+    <button class="btn btn-outline btn-sm" id="${btnId}">⤓ Експорт CSV</button>
+  </div>`;
+}
+function wireExport(el, btnId, rows, filename) {
+  const btn = el.querySelector('#' + btnId);
+  if (btn) btn.onclick = () => downloadCSV(rows, filename);
+}
+
 async function loadReport(el) {
   // destroy old charts
   Object.values(charts).forEach(c => c.destroy());
@@ -79,7 +91,7 @@ async function loadReport(el) {
 
 async function renderStandings(el) {
   const rows = await api(`/reports/standings${discQuery()}`);
-  if (!rows.length) { el.innerHTML = '<div class="empty">Немає даних</div>'; return; }
+  if (!rows.length) { el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту', hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з’являться після завершення матчів і турнірів.' }); return; }
 
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
@@ -92,8 +104,8 @@ async function renderStandings(el) {
         <canvas id="chartPrize" height="260"></canvas>
       </div>
     </div>
-    <div class="section-title">Таблиця рейтингу</div>
-    <div class="table-wrapper"><table>
+    ${tableHeader('Таблиця рейтингу', 'expStandings')}
+    <div class="table-wrapper" style="margin-top:12px"><table>
       <thead><tr>
         ${Object.keys(rows[0]).map(k=>`<th>${k}</th>`).join('')}
       </tr></thead>
@@ -134,11 +146,13 @@ async function renderStandings(el) {
     },
     options: chartOpts('Prize ($)'),
   });
+
+  wireExport(el, 'expStandings', rows, 'team-standings.csv');
 }
 
 async function renderKda(el) {
   const rows = await api(`/reports/kda?limit=30${discQuery('&')}`);
-  if (!rows.length) { el.innerHTML = '<div class="empty">Немає даних</div>'; return; }
+  if (!rows.length) { el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту', hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з’являться після завершення матчів і турнірів.' }); return; }
   const nickMap = {};
   rows.forEach(r => { nickMap[r.player_id] = r.nickname; });
 
@@ -153,8 +167,8 @@ async function renderKda(el) {
         <canvas id="chartRating" height="260"></canvas>
       </div>
     </div>
-    <div class="section-title">Таблиця KDA</div>
-    <div class="table-wrapper"><table>
+    ${tableHeader('Таблиця KDA', 'expKda')}
+    <div class="table-wrapper" style="margin-top:12px"><table>
       <thead><tr>${Object.keys(rows[0]).map(k=>`<th>${k}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(r=>`<tr>${Object.entries(r).map(([k,v])=>{
         if (['kills','k'].includes(k)) return `<td class="kda"><span class="k">${v}</span></td>`;
@@ -191,11 +205,13 @@ async function renderKda(el) {
     },
     options: { scales: { r: { grid: { color:'#252737' }, ticks: { color:'#ffffff', backdropColor:'transparent' }, pointLabels:{ color:'#c8cad8' } } }, plugins:{ legend:{ labels:{ color:'#c8cad8' } } } },
   });
+
+  wireExport(el, 'expKda', rows, 'players-kda.csv');
 }
 
 async function renderMatchResults(el) {
   const rows = await api('/reports/match-results?limit=30');
-  if (!rows.length) { el.innerHTML = '<div class="empty">Немає даних</div>'; return; }
+  if (!rows.length) { el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту', hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з’являться після завершення матчів і турнірів.' }); return; }
 
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
@@ -204,8 +220,8 @@ async function renderMatchResults(el) {
         <canvas id="chartStatus" height="260"></canvas>
       </div>
     </div>
-    <div class="section-title">Результати матчів</div>
-    <div class="table-wrapper"><table>
+    ${tableHeader('Результати матчів', 'expMatchRes')}
+    <div class="table-wrapper" style="margin-top:12px"><table>
       <thead><tr>${Object.keys(rows[0]).map(k=>`<th>${k}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${v??'—'}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div>
@@ -224,11 +240,13 @@ async function renderMatchResults(el) {
     },
     options: { plugins: { legend: { labels: { color:'#c8cad8' } } } },
   });
+
+  wireExport(el, 'expMatchRes', rows, 'match-results.csv');
 }
 
 async function renderAchievements(el) {
   const rows = await api('/reports/achievements');
-  if (!rows.length) { el.innerHTML = '<div class="empty">Немає даних</div>'; return; }
+  if (!rows.length) { el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту', hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з’являться після завершення матчів і турнірів.' }); return; }
 
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
@@ -237,8 +255,8 @@ async function renderAchievements(el) {
         <canvas id="chartAch" height="260"></canvas>
       </div>
     </div>
-    <div class="section-title">Всі досягнення</div>
-    <div class="table-wrapper"><table>
+    ${tableHeader('Всі досягнення', 'expAch')}
+    <div class="table-wrapper" style="margin-top:12px"><table>
       <thead><tr>${Object.keys(rows[0]).map(k=>`<th>${k}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${v??'—'}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div>
@@ -254,6 +272,8 @@ async function renderAchievements(el) {
     },
     options: { plugins: { legend: { labels: { color:'#c8cad8' } } } },
   });
+
+  wireExport(el, 'expAch', rows, 'achievements.csv');
 }
 
 function chartOpts(yLabel = '') {

@@ -1,4 +1,4 @@
-import { api, openModal, closeModal, showToast } from '../main.js';
+import { api, openModal, closeModal, showToast, downloadCSV, emptyState } from '../main.js';
 import { playerCard, statusBadge, fmtDate, esc } from './dashboard.js';
 
 let state = { page: 1, limit: 16, sort: 'rating', order: 'desc', nickname: '', nationality: '', disciplineId: '' };
@@ -50,6 +50,7 @@ export async function renderPlayers(container) {
         <option value="nickname_asc" ${state.sort==='nickname'&&state.order==='asc'?'selected':''}>Нік А→Я</option>
         <option value="created_at_desc" ${state.sort==='created_at'&&state.order==='desc'?'selected':''}>За датою</option>
       </select>
+      <button class="btn btn-outline" id="btnExport">⤓ CSV</button>
       <button class="btn btn-outline" id="btnAdd">+ Додати гравця</button>
     </div>
     <div id="playersGrid" class="card-grid"></div>
@@ -76,8 +77,43 @@ export async function renderPlayers(container) {
   container.querySelector('#fSort').onchange = applyFilters;
 
   container.querySelector('#btnAdd').onclick = () => showPlayerForm(null, container);
+  container.querySelector('#btnExport').onclick = () => exportPlayers();
 
   loadPlayers(container);
+}
+
+// Експорт поточного відфільтрованого списку (усі сторінки) у CSV.
+// API обмежує limit до 100, тож вивантажуємо посторінково.
+async function exportPlayers() {
+  try {
+    const baseParams = () => {
+      const q = new URLSearchParams({ limit: 100, sort: state.sort, order: state.order });
+      if (state.nickname) q.set('nickname', state.nickname);
+      if (state.nationality) q.set('nationality', state.nationality);
+      if (state.disciplineId) q.set('discipline_id', state.disciplineId);
+      return q;
+    };
+    const all = [];
+    let page = 1, total = Infinity;
+    while (all.length < total) {
+      const q = baseParams();
+      q.set('page', page);
+      const data = await api(`/players?${q}`);
+      total = data.total;
+      all.push(...(data.data || []));
+      if (!data.data?.length) break;
+      page++;
+    }
+    const rows = all.map(p => ({
+      player_id: p.player_id,
+      nickname: p.nickname,
+      full_name: p.full_name,
+      nationality: p.nationality || '',
+      rating: p.rating,
+      dob: p.dob ? p.dob.split('T')[0] : '',
+    }));
+    downloadCSV(rows, 'players.csv');
+  } catch (e) { showToast(e.message, true); }
 }
 
 async function loadPlayers(container) {
@@ -90,8 +126,17 @@ async function loadPlayers(container) {
     if (state.disciplineId) q.set('discipline_id', state.disciplineId);
     const data = await api(`/players?${q}`);
 
+    const hasFilters = state.nickname || state.nationality || state.disciplineId;
     if (!data.data.length) {
-      grid.innerHTML = '<div class="empty">Гравців не знайдено</div>';
+      grid.innerHTML = emptyState({
+        icon: '🔍',
+        title: hasFilters ? 'Гравців не знайдено' : 'Список гравців порожній',
+        hint: hasFilters ? 'Спробуйте змінити або скинути фільтри пошуку.' : 'Додайте першого гравця, щоб почати.',
+        actionLabel: hasFilters ? '' : '+ Додати гравця',
+        actionId: 'emptyAddPlayer',
+      });
+      const addBtn = grid.querySelector('#emptyAddPlayer');
+      if (addBtn) addBtn.onclick = () => showPlayerForm(null, container);
     } else {
       grid.innerHTML = data.data.map(p => playerCard(p)).join('');
       grid.querySelectorAll('.player-card').forEach(card => {
