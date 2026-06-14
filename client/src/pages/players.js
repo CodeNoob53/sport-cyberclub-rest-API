@@ -35,7 +35,10 @@ function normalizeRating(raw) {
   return Math.min(Math.max(n, 0), 100).toFixed(2);
 }
 
-const ROSTER_STATUSES = ['active', 'substitute', 'benched', 'inactive', 'stand_in', 'loan', 'tryout'];
+const ROSTER_STATUSES = [
+  ['active','Основний'], ['substitute','Запасний'], ['benched','На лаві'],
+  ['inactive','Неактивний'], ['stand_in','Підміна'], ['loan','Оренда'], ['tryout','Пробний'],
+];
 
 function debounce(fn, ms = 350) {
   let t;
@@ -503,7 +506,7 @@ async function showPlayerForm(player, container) {
         <div class="form-group">
           <label class="form-label">Статус контракту</label>
           <select class="form-select" id="fpContractStatus">
-            ${['active','expired','terminated'].map(s=>`<option value="${s}" ${(contract?.status||'active')===s?'selected':''}>${s}</option>`).join('')}
+            ${[['active','Активний'],['expired','Закінчено'],['terminated','Розірвано']].map(([v,l])=>`<option value="${v}" ${(contract?.status||'active')===v?'selected':''}>${l}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -511,7 +514,7 @@ async function showPlayerForm(player, container) {
         <div class="form-group">
           <label class="form-label">Статус у ростері</label>
           <select class="form-select" id="fpRosterStatus">
-            ${ROSTER_STATUSES.map(s=>`<option value="${s}" ${(membership?.roster_status||'active')===s?'selected':''}>${s}</option>`).join('')}
+            ${ROSTER_STATUSES.map(([v,l])=>`<option value="${v}" ${(membership?.roster_status||'active')===v?'selected':''}>${l}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"></div>

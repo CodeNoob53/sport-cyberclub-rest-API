@@ -27,9 +27,9 @@ export async function renderTeams(container) {
       </select>
       <select class="form-select" style="width:140px" id="fStatus">
         <option value="">Всі статуси</option>
-        <option value="active" ${state.status==='active'?'selected':''}>Active</option>
-        <option value="inactive" ${state.status==='inactive'?'selected':''}>Inactive</option>
-        <option value="disbanded" ${state.status==='disbanded'?'selected':''}>Disbanded</option>
+        <option value="active" ${state.status==='active'?'selected':''}>Активна</option>
+        <option value="inactive" ${state.status==='inactive'?'selected':''}>Неактивна</option>
+        <option value="disbanded" ${state.status==='disbanded'?'selected':''}>Розпущена</option>
       </select>
       <button class="btn btn-outline" id="btnAdd">+ Додати команду</button>
     </div>
@@ -207,7 +207,7 @@ async function showTeamForm(team, container) {
       <div class="form-group">
         <label class="form-label">Статус</label>
         <select class="form-select" id="fStatus">
-          ${['active','inactive','disbanded'].map(v=>`<option value="${v}" ${team?.status===v?'selected':''}>${v}</option>`).join('')}
+          ${[['active','Активна'],['inactive','Неактивна'],['disbanded','Розпущена']].map(([v,l])=>`<option value="${v}" ${team?.status===v?'selected':''}>${l}</option>`).join('')}
         </select>
       </div>
     </div>

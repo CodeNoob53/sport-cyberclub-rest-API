@@ -92,7 +92,7 @@ async function renderStandings(el) {
   const rows = await api(`/reports/standings${discQuery()}`);
   if (!rows.length) {
     el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту',
-      hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з'являться після завершення матчів і турнірів.' });
+      hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з&#39;являться після завершення матчів і турнірів.' });
     return;
   }
 
@@ -193,7 +193,7 @@ async function renderKda(el) {
   const rows = await api(`/reports/kda?limit=30${discQuery('&')}`);
   if (!rows.length) {
     el.innerHTML = emptyState({ icon: '📊', title: 'Немає даних для звіту',
-      hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з'являться після завершення матчів і турнірів.' });
+      hint: disciplineId ? 'Спробуйте обрати іншу гру або скиньте фільтр дисципліни.' : 'Дані з&#39;являться після завершення матчів і турнірів.' });
     return;
   }
 
@@ -302,7 +302,7 @@ async function renderMatchResults(el) {
   const rows = await api(`/reports/match-results?limit=50${dq}${discParam}`);
   if (!rows.length) {
     el.innerHTML = emptyState({ icon: '📊', title: 'Немає матчів за цей период',
-      hint: (dateKey || disciplineId) ? 'Спробуйте інший фільтр або скиньте на «Всі».' : 'Результати з'являться після завершення матчів.' });
+      hint: (dateKey || disciplineId) ? 'Спробуйте інший фільтр або скиньте на «Всі».' : 'Результати з&#39;являться після завершення матчів.' });
     return;
   }
 
@@ -379,7 +379,7 @@ async function renderMatchResults(el) {
 async function renderAchievements(el) {
   const rows = await api('/reports/achievements');
   if (!rows.length) {
-    el.innerHTML = emptyState({ icon: '🏅', title: 'Немає досягнень', hint: 'Дані з'являться після реєстрації досягнень організації.' });
+    el.innerHTML = emptyState({ icon: '🏅', title: 'Немає досягнень', hint: 'Дані з&#39;являться після реєстрації досягнень організації.' });
     return;
   }
 

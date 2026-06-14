@@ -1,6 +1,9 @@
 import { api, openModal, closeModal, showToast, getUrlParams } from '../main.js';
 import { statusBadge, fmtDate, esc } from './dashboard.js';
 
+const FORMAT_LABEL = { single_elim:'Single Elimination', double_elim:'Double Elimination', round_robin:'Round Robin', swiss:'Swiss System' };
+const FORMAT_OPTIONS = Object.entries(FORMAT_LABEL).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+
 let state = { page: 1, limit: 15, name: '' };
 
 export async function renderTournaments(container) {
@@ -57,7 +60,7 @@ async function loadTournaments(container) {
                 <td>#${t.tournament_id}</td>
                 <td style="font-weight:600;color:var(--text-heading)">${esc(t.name)}</td>
                 <td>${esc(t.disciplines?.name||t.discipline_id)}</td>
-                <td><span class="badge badge-blue">${t.format}</span></td>
+                <td><span class="badge badge-blue">${FORMAT_LABEL[t.format] || t.format}</span></td>
                 <td style="color:var(--gold)">$${Number(t.prize_pool||0).toLocaleString()}</td>
                 <td>${esc(t.organizer||'—')}</td>
                 <td>${fmtDate(t.start_date)} — ${fmtDate(t.end_date)}</td>
@@ -113,7 +116,7 @@ async function showTournamentForm(t, container) {
       <div class="form-group">
         <label class="form-label">Формат</label>
         <select class="form-select" id="fFormat">
-          ${{single_elim:'Single Elimination',double_elim:'Double Elimination',round_robin:'Round Robin',swiss:'Swiss System'} && Object.entries({single_elim:'Single Elimination',double_elim:'Double Elimination',round_robin:'Round Robin',swiss:'Swiss System'}).map(([v,l])=>`<option value="${v}" ${t?.format===v?'selected':''}>${l}</option>`).join('')}
+          ${Object.entries(FORMAT_LABEL).map(([v,l])=>`<option value="${v}" ${t?.format===v?'selected':''}>${l}</option>`).join('')}
         </select>
       </div>
     </div>

@@ -20,9 +20,9 @@ export async function renderMatches(container) {
       </select>
       <select class="form-select" style="width:140px" id="fStatus">
         <option value="">Всі статуси</option>
-        <option value="scheduled" ${state.status==='scheduled'?'selected':''}>Scheduled</option>
-        <option value="completed" ${state.status==='completed'?'selected':''}>Completed</option>
-        <option value="cancelled" ${state.status==='cancelled'?'selected':''}>Cancelled</option>
+        <option value="scheduled" ${state.status==='scheduled'?'selected':''}>Заплановано</option>
+        <option value="completed" ${state.status==='completed'?'selected':''}>Завершено</option>
+        <option value="cancelled" ${state.status==='cancelled'?'selected':''}>Скасовано</option>
       </select>
       <select class="form-select" style="width:170px" id="fDate">
         ${DATE_PRESETS.map(([v,l]) => `<option value="${v}" ${state.datePreset===v?'selected':''}>${l}</option>`).join('')}
@@ -191,7 +191,7 @@ async function showMatchForm(match, container) {
       <div class="form-group">
         <label class="form-label">Статус</label>
         <select class="form-select" id="fmStatus">
-          ${['scheduled','completed','cancelled'].map(s=>`<option value="${s}" ${(match?.status||'scheduled')===s?'selected':''}>${s}</option>`).join('')}
+          ${[['scheduled','Заплановано'],['completed','Завершено'],['cancelled','Скасовано']].map(([v,l])=>`<option value="${v}" ${(match?.status||'scheduled')===v?'selected':''}>${l}</option>`).join('')}
         </select>
       </div>
     </div>

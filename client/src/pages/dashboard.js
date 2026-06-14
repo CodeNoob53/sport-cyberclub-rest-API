@@ -188,11 +188,23 @@ export function trendArrow(winRate) {
 }
 
 export function statusBadge(status) {
-  const map = { active:'green', completed:'green', scheduled:'blue', cancelled:'red',
-                inactive:'gray', disbanded:'red', expired:'gray', terminated:'red',
-                confirmed:'green', registered:'blue', win:'green', loss:'red', draw:'yellow' };
-  const cls = map[status] || 'gray';
-  return `<span class="badge badge-${cls}">${status}</span>`;
+  const COLOR = { active:'green', completed:'green', scheduled:'blue', cancelled:'red',
+                  inactive:'gray', disbanded:'red', expired:'gray', terminated:'red',
+                  confirmed:'green', registered:'blue', win:'green', loss:'red', draw:'yellow',
+                  substitute:'blue', benched:'gray', stand_in:'blue', loan:'blue', tryout:'blue',
+                  present:'green', absent:'red', excused:'yellow', repair:'yellow', decommissioned:'gray' };
+  const LABEL = {
+    active:'Активний', inactive:'Неактивний', disbanded:'Розпущено',
+    scheduled:'Заплановано', completed:'Завершено', cancelled:'Скасовано',
+    expired:'Закінчено', terminated:'Розірвано', confirmed:'Підтверджено',
+    registered:'Зареєстровано', win:'Перемога', loss:'Поразка', draw:'Нічия',
+    substitute:'Запасний', benched:'На лаві', stand_in:'Підміна', loan:'Оренда', tryout:'Пробний',
+    present:'Присутній', absent:'Відсутній', excused:'З причини',
+    repair:'Ремонт', decommissioned:'Списано',
+  };
+  const cls = COLOR[status] || 'gray';
+  const label = LABEL[status] || status;
+  return `<span class="badge badge-${cls}">${label}</span>`;
 }
 
 export function fmtDate(d) {
