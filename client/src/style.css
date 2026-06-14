@@ -589,6 +589,7 @@ td {
 .global-search { position: relative; }
 .global-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
 .global-search input { width: 280px; padding-left: 32px; }
+.global-search-results.hidden { display: none; }
 .global-search-results {
   position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 50;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
