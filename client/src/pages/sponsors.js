@@ -15,7 +15,7 @@ export async function renderSponsors(container) {
       <button class="btn btn-outline" id="btnExport">⤓ CSV</button>
       <button class="btn btn-outline" id="btnAdd">+ Додати спонсора</button>
     </div>
-    <div id="sponsorsGrid" class="card-grid"></div>
+    <div id="sponsorsGrid"></div>
     <div id="sponsorsPagination" class="pagination"></div>
   `;
 
