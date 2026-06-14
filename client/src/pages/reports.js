@@ -136,14 +136,16 @@ async function renderStandings(el) {
         <tbody>
           ${tableRows.map(r => {
             const w = Number(r.wins || 0), l = Number(r.losses || 0);
-            const wr = (w + l) ? ((w / (w + l)) * 100).toFixed(1) : '—';
+            const total = w + l;
+            const wrNum = total ? (w / total) * 100 : null;
+            const wrStr = wrNum !== null ? wrNum.toFixed(1) : '—';
             return `<tr>
               ${!disciplineId ? `<td><span class="badge badge-blue">${esc(r.discipline || r.game || '—')}</span></td>` : ''}
               <td style="font-weight:600">${esc(r.team_name || r.name || '—')}</td>
-              <td>${Number(r.matches_played || 0)}</td>
+              <td>${total}</td>
               <td style="color:var(--accent)">${w}</td>
               <td style="color:var(--danger)">${l}</td>
-              <td style="font-weight:600;color:${Number(wr) >= 50 ? 'var(--accent)' : 'var(--danger)'}">${wr}%</td>
+              <td style="font-weight:600;color:${wrNum !== null && wrNum >= 50 ? 'var(--accent)' : wrNum !== null ? 'var(--danger)' : 'var(--text-muted)'}">${wrStr}${wrNum !== null ? '%' : ''}</td>
               <td style="color:var(--gold)">$${Number(r.prize_earned || r.total_prize || 0).toLocaleString()}</td>
             </tr>`;
           }).join('')}
