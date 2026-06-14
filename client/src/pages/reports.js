@@ -96,15 +96,6 @@ async function renderStandings(el) {
     return;
   }
 
-  // Групуємо по дисципліні, якщо не вибрана конкретна
-  const byDisc = {};
-  rows.forEach(r => {
-    const key = r.discipline || r.game || 'Без дисципліни';
-    (byDisc[key] = byDisc[key] || []).push(r);
-  });
-  const disciplines = Object.keys(byDisc);
-  const showTabs = !disciplineId && disciplines.length > 1;
-
   el.innerHTML = `
     <div class="charts-grid" style="margin-bottom:20px">
       <div class="chart-card">
@@ -116,55 +107,31 @@ async function renderStandings(el) {
         <canvas id="chartPrize" height="260"></canvas>
       </div>
     </div>
-    ${showTabs ? `
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px" id="discTabBar">
-        ${disciplines.map((d,i) => `<button class="btn btn-outline btn-sm disc-tab ${i===0?'btn-tab-active':''}" data-disc="${esc(d)}">${esc(d)}</button>`).join('')}
-      </div>` : ''}
     ${tableHeader('Таблиця рейтингу', 'expStandings')}
-    <div id="standingsTableWrap" style="margin-top:12px"></div>
+    <div class="table-wrapper" style="margin-top:12px"><table>
+      <thead><tr>
+        ${!disciplineId ? '<th>Дисципліна</th>' : ''}
+        <th>Команда</th><th>Матчів</th><th>Перемог</th><th>Поразок</th><th>Win %</th><th>Призові</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map(r => {
+          const w = Number(r.wins || 0), l = Number(r.losses || 0);
+          const total = w + l;
+          const wrNum = total ? (w / total) * 100 : null;
+          const wrStr = wrNum !== null ? wrNum.toFixed(1) : '—';
+          return `<tr>
+            ${!disciplineId ? `<td><span class="badge badge-blue">${esc(r.discipline || r.game || '—')}</span></td>` : ''}
+            <td style="font-weight:600">${esc(r.team_name || r.name || '—')}</td>
+            <td>${total}</td>
+            <td style="color:var(--accent)">${w}</td>
+            <td style="color:var(--danger)">${l}</td>
+            <td style="font-weight:600;color:${wrNum !== null && wrNum >= 50 ? 'var(--accent)' : wrNum !== null ? 'var(--danger)' : 'var(--text-muted)'}">${wrStr}${wrNum !== null ? '%' : ''}</td>
+            <td style="color:var(--gold)">$${Number(r.prize_earned || r.total_prize || 0).toLocaleString()}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table></div>
   `;
-
-  // Функція відмальовки таблиці для обраної дисципліни
-  const renderTable = (discName) => {
-    const tableRows = discName ? (byDisc[discName] || []) : rows;
-    document.getElementById('standingsTableWrap').innerHTML = `
-      <div class="table-wrapper"><table>
-        <thead><tr>
-          ${!disciplineId ? '<th>Дисципліна</th>' : ''}
-          <th>Команда</th><th>Матчів</th><th>Перемог</th><th>Поразок</th><th>Win %</th><th>Призові</th>
-        </tr></thead>
-        <tbody>
-          ${tableRows.map(r => {
-            const w = Number(r.wins || 0), l = Number(r.losses || 0);
-            const total = w + l;
-            const wrNum = total ? (w / total) * 100 : null;
-            const wrStr = wrNum !== null ? wrNum.toFixed(1) : '—';
-            return `<tr>
-              ${!disciplineId ? `<td><span class="badge badge-blue">${esc(r.discipline || r.game || '—')}</span></td>` : ''}
-              <td style="font-weight:600">${esc(r.team_name || r.name || '—')}</td>
-              <td>${total}</td>
-              <td style="color:var(--accent)">${w}</td>
-              <td style="color:var(--danger)">${l}</td>
-              <td style="font-weight:600;color:${wrNum !== null && wrNum >= 50 ? 'var(--accent)' : wrNum !== null ? 'var(--danger)' : 'var(--text-muted)'}">${wrStr}${wrNum !== null ? '%' : ''}</td>
-              <td style="color:var(--gold)">$${Number(r.prize_earned || r.total_prize || 0).toLocaleString()}</td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table></div>`;
-  };
-
-  // Початковий рендер
-  renderTable(showTabs ? disciplines[0] : null);
-
-  if (showTabs) {
-    document.getElementById('discTabBar').querySelectorAll('.disc-tab').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('.disc-tab').forEach(b => b.classList.remove('btn-tab-active'));
-        btn.classList.add('btn-tab-active');
-        renderTable(btn.dataset.disc);
-      };
-    });
-  }
 
   // Графіки — по всіх командах (перші 12)
   const top12 = rows.slice(0, 12);
