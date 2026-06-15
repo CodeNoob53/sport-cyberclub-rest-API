@@ -25,11 +25,13 @@ export async function renderReports(container) {
         ['achievements',  'Досягнення'],
       ].map(([k,l]) => `<button class="btn btn-outline" data-tab="${k}">${l}</button>`).join('')}
 
-      <select class="form-select" id="fReportDisc" style="width:190px;margin-left:auto">
+      <label for="fReportDisc" class="visually-hidden">Фільтр по дисципліні</label>
+      <select class="form-select" id="fReportDisc" aria-label="Фільтр по дисципліні" style="width:190px;margin-left:auto">
         <option value="">Всі ігри</option>
         ${disciplines.map(d => `<option value="${d.discipline_id}" ${String(disciplineId)===String(d.discipline_id)?'selected':''}>${esc(d.name)}</option>`).join('')}
       </select>
-      <select class="form-select" id="fReportDate" style="width:170px">
+      <label for="fReportDate" class="visually-hidden">Фільтр по даті</label>
+      <select class="form-select" id="fReportDate" aria-label="Фільтр по даті" style="width:170px">
         ${DATE_PRESETS.map(([v,l]) => `<option value="${v}" ${dateKey===v?'selected':''}>${l}</option>`).join('')}
       </select>
     </div>
@@ -142,14 +144,15 @@ async function renderStandings(el) {
   });
   const prizes = top12.map(r => Number(r.prize_earned || r.total_prize || 0));
 
+  const tc = themeColors();
   charts.winRate = new Chart(document.getElementById('chartWinRate'), {
     type: 'bar',
-    data: { labels, datasets: [{ label: 'Win Rate %', data: winRates, backgroundColor: 'rgba(0,229,160,0.7)', borderColor: '#00e5a0', borderWidth: 1 }] },
+    data: { labels, datasets: [{ label: 'Win Rate %', data: winRates, backgroundColor: tc.accent + 'b3', borderColor: tc.accent, borderWidth: 1 }] },
     options: chartOpts('Win Rate %'),
   });
   charts.prize = new Chart(document.getElementById('chartPrize'), {
     type: 'bar',
-    data: { labels, datasets: [{ label: 'Prize ($)', data: prizes, backgroundColor: 'rgba(255,215,0,0.6)', borderColor: '#ffd700', borderWidth: 1 }] },
+    data: { labels, datasets: [{ label: 'Prize ($)', data: prizes, backgroundColor: tc.gold + '99', borderColor: tc.gold, borderWidth: 1 }] },
     options: chartOpts('Prize ($)'),
   });
 
@@ -236,23 +239,37 @@ async function renderKda(el) {
     data: {
       labels: nicks,
       datasets: [
-        { label: 'Kills',   data: top12.map(r => Number(r.kills   || 0)), backgroundColor: 'rgba(0,229,160,0.7)' },
-        { label: 'Deaths',  data: top12.map(r => Number(r.deaths  || 0)), backgroundColor: 'rgba(255,77,109,0.7)' },
-        { label: 'Assists', data: top12.map(r => Number(r.assists || 0)), backgroundColor: 'rgba(255,209,102,0.7)' },
+        { label: 'Kills',   data: top12.map(r => Number(r.kills   || 0)), backgroundColor: themeColors().accent  + 'b3' },
+        { label: 'Deaths',  data: top12.map(r => Number(r.deaths  || 0)), backgroundColor: themeColors().danger  + 'b3' },
+        { label: 'Assists', data: top12.map(r => Number(r.assists || 0)), backgroundColor: themeColors().warning + 'b3' },
       ],
     },
-    options: { ...chartOpts(), plugins: { legend: { labels: { color: '#c8cad8' } } } },
+    options: { ...chartOpts(), plugins: { legend: { labels: { color: themeColors().label } } } },
   });
 
   const rad8 = rows.slice(0, 8);
   const radNicks = rad8.map(r => esc(r.nickname || r.player_nick || 'P' + r.player_id));
+  const { label: cText, grid: cBorder, accent: cAccent } = themeColors();
   charts.rating = new Chart(document.getElementById('chartRating'), {
     type: 'radar',
     data: {
       labels: radNicks,
-      datasets: [{ label: 'Rating', data: rad8.map(r => Number(r.rating_in_match || r.rating || 0)), backgroundColor: 'rgba(0,229,160,0.15)', borderColor: '#00e5a0', pointBackgroundColor: '#00e5a0' }],
+      datasets: [{ label: 'Rating', data: rad8.map(r => Number(r.rating_in_match || r.rating || 0)),
+        backgroundColor: `${cAccent}33`,
+        borderColor: cAccent,
+        pointBackgroundColor: cAccent,
+        borderWidth: 2,
+      }],
     },
-    options: { scales: { r: { grid: { color: '#252737' }, ticks: { color: '#fff', backdropColor: 'transparent' }, pointLabels: { color: '#c8cad8' } } }, plugins: { legend: { labels: { color: '#c8cad8' } } } },
+    options: {
+      scales: { r: {
+        grid:        { color: cBorder },
+        angleLines:  { color: cBorder },
+        ticks:       { color: cText, backdropColor: 'transparent', font: { size: 10 } },
+        pointLabels: { color: cText, font: { size: 11 } },
+      }},
+      plugins: { legend: { labels: { color: cText } } },
+    },
   });
 
   wireExport(el, 'expKda', rows, 'players-kda.csv');
@@ -335,9 +352,9 @@ async function renderMatchResults(el) {
     type: 'doughnut',
     data: {
       labels: ['Перемоги', 'Поразки', 'Нічиї'],
-      datasets: [{ data: [wins, losses, draws], backgroundColor: ['rgba(0,229,160,0.7)', 'rgba(255,77,109,0.7)', 'rgba(255,209,102,0.7)'] }],
+      datasets: [{ data: [wins, losses, draws], backgroundColor: [themeColors().accent+'b3', themeColors().danger+'b3', themeColors().warning+'b3'] }],
     },
-    options: { plugins: { legend: { labels: { color: '#c8cad8' } } } },
+    options: { plugins: { legend: { labels: { color: themeColors().label } } } },
   });
 
   wireExport(el, 'expMatchRes', rows, 'match-results.csv');
@@ -403,7 +420,7 @@ async function renderAchievements(el) {
       labels: ['🥇 Gold', '🥈 Silver', '🥉 Bronze', 'Інші'],
       datasets: [{ data: [medals.gold, medals.silver, medals.bronze, medals.other], backgroundColor: ['rgba(255,215,0,0.8)', 'rgba(192,192,192,0.8)', 'rgba(205,127,50,0.8)', 'rgba(100,100,120,0.6)'] }],
     },
-    options: { plugins: { legend: { labels: { color: '#c8cad8' } } } },
+    options: { plugins: { legend: { labels: { color: themeColors().label } } } },
   });
 
   wireExport(el, 'expAch', rows, 'achievements.csv');
@@ -411,13 +428,28 @@ async function renderAchievements(el) {
 
 // ─── Утиліти ───────────────────────────────────────────────────────────────
 
+function themeColors() {
+  const cs = getComputedStyle(document.documentElement);
+  return {
+    text:    cs.getPropertyValue('--text-muted').trim()  || '#6b6e85',
+    grid:    cs.getPropertyValue('--border').trim()      || '#3a3d52',
+    label:   cs.getPropertyValue('--text').trim()        || '#c8cad8',
+    accent:  cs.getPropertyValue('--accent').trim()      || '#00e5a0',
+    gold:    cs.getPropertyValue('--gold').trim()        || '#ffd700',
+    danger:  cs.getPropertyValue('--danger').trim()      || '#ff4d6d',
+    warning: cs.getPropertyValue('--warning').trim()     || '#ffd166',
+    info:    cs.getPropertyValue('--info').trim()        || '#4d9fff',
+  };
+}
+
 function chartOpts(yLabel = '') {
+  const c = themeColors();
   return {
     responsive: true,
     plugins: { legend: { display: false } },
     scales: {
-      x: { ticks: { color: '#6b6e85', maxRotation: 45 }, grid: { color: '#252737' } },
-      y: { ticks: { color: '#6b6e85' }, grid: { color: '#252737' }, title: yLabel ? { display: true, text: yLabel, color: '#6b6e85' } : {} },
+      x: { ticks: { color: c.text, maxRotation: 45 }, grid: { color: c.grid } },
+      y: { ticks: { color: c.text }, grid: { color: c.grid }, title: yLabel ? { display: true, text: yLabel, color: c.text } : {} },
     },
   };
 }

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import compression from 'compression';
 import helmet from 'helmet';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
@@ -34,6 +35,7 @@ import demoRouter from './src/routes/demo.routes.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
 
+app.use(compression());
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
 app.use(express.json());

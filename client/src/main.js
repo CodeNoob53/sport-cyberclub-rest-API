@@ -9,6 +9,7 @@ import { renderSponsors } from './pages/sponsors.js';
 import { renderTrainings } from './pages/trainings.js';
 import { renderEquipment } from './pages/equipment.js';
 import { renderReports } from './pages/reports.js';
+import { renderDemo } from './pages/demo.js';
 
 const PAGES = {
   dashboard:   { title: 'Дашборд',  render: renderDashboard },
@@ -21,6 +22,7 @@ const PAGES = {
   trainings:   { title: 'Тренування', render: renderTrainings },
   equipment:   { title: 'Обладнання', render: renderEquipment },
   reports:     { title: 'Звіти',    render: renderReports },
+  demo:        { title: 'RBAC Demo', render: renderDemo },
 };
 
 function navigate(page, keepParams = false) {

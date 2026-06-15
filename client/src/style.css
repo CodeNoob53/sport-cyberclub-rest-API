@@ -38,15 +38,36 @@
     --card: #ffffff;
     --card-hover: #f5f6fc;
     --border: #c8ccd8;
-    --accent: #00b87a;
-    --accent2: #009060;
-    --accent-glow: rgba(0,184,122,0.15);
-    --accent-dim: rgba(0,184,122,0.08);
+    --accent: #006840;
+    --accent2: #005030;
+    --accent-glow: rgba(0,104,64,0.15);
+    --accent-dim: rgba(0,104,64,0.08);
     --text: #2a2d3e;
     --text-muted: #5a5d72;
     --text-heading: #0d0e14;
+    --danger: #c8002e;
+    --warning: #9a6200;
+    --info: #1560c0;
+    --gold: #b07800;
+    --silver: #6b6e85;
+    --bronze: #8b4513;
+    --shadow: 0 4px 24px rgba(0,0,0,0.12);
   }
   body { color-scheme: light; }
+
+  /* btn-primary: темно-зелений фон → білий текст */
+  .btn-primary { color: #fff; }
+  .btn-primary:hover { color: #fff; }
+
+  /* Badge backgrounds трохи темніші щоб кольори тексту читались */
+  .badge-yellow { background: rgba(154,98,0,.10); }
+  .badge-red    { background: rgba(200,0,46,.10); }
+  .badge-blue   { background: rgba(21,96,192,.10); }
+  .badge-green  { background: rgba(0,104,64,.10); }
+  .badge-gray   { background: rgba(90,93,114,.10); }
+
+  /* Таблиця: чергування рядків на світлому */
+  tbody tr:nth-child(even) { background: rgba(0,0,0,0.025); }
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -627,6 +648,17 @@ td {
   margin: 48px auto;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Accessibility ── */
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
 
 /* ── Error box ── */
 .error-box {

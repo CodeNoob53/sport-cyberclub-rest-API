@@ -344,7 +344,7 @@ function renderPlayerTab(tab, el, ctx, id, container) {
             backgroundColor: 'rgba(0,229,160,0.15)', borderColor: '#00e5a0', pointBackgroundColor: '#00e5a0',
           }],
         },
-        options: { scales: { r: { grid: { color: '#252737' }, angleLines: { color: '#252737' }, ticks: { display: false }, pointLabels: { color: '#c8cad8', font: { size: 11 } } } }, plugins: { legend: { display: false } } },
+        options: { scales: { r: { grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#252737' }, angleLines: { color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#252737' }, ticks: { display: false }, pointLabels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-heading').trim() || '#c8cad8', font: { size: 11 } } } }, plugins: { legend: { display: false } } },
       });
     }
   } else if (tab === 'matches') {

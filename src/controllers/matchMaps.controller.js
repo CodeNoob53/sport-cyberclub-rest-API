@@ -33,14 +33,24 @@ export async function createMatchMap(req, res, next) {
 export async function updateMatchMap(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const item = await prisma.match_maps.update({ where: { map_id: id, deleted_at: null }, data: { ...req.body, updated_at: new Date() } });
+    const { count } = await prisma.match_maps.updateMany({
+      where: { map_id: id, deleted_at: null },
+      data: { ...req.body, updated_at: new Date() },
+    });
+    if (!count) return res.status(404).json({ error: 'Match map not found' });
+    const item = await prisma.match_maps.findUnique({ where: { map_id: id } });
     res.json(item);
   } catch (err) { next(err); }
 }
 
 export async function deleteMatchMap(req, res, next) {
   try {
-    await prisma.match_maps.update({ where: { map_id: Number(req.params.id), deleted_at: null }, data: { deleted_at: new Date() } });
+    const id = Number(req.params.id);
+    const { count } = await prisma.match_maps.updateMany({
+      where: { map_id: id, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (!count) return res.status(404).json({ error: 'Match map not found' });
     res.status(204).end();
   } catch (err) { next(err); }
 }
