@@ -290,7 +290,31 @@ function renderPlayerTab(tab, el, ctx, id, container) {
     const kda = sum.d ? ((sum.k + sum.ast) / sum.d).toFixed(2) : '—';
     const avgR = maps ? (sum.r / maps).toFixed(2) : '—';
 
+    const activeContract = contracts.find(c => c.status === 'active') || contracts[0] || null;
+    let age = '';
+    if (p.dob) {
+      const diff = Date.now() - new Date(p.dob).getTime();
+      age = ' (' + Math.floor(diff / (365.25 * 24 * 3600 * 1000)) + ' р.)';
+    }
+    const infoRow = (label, value) => value
+      ? `<div style="display:flex;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px solid var(--border)">
+           <span style="color:var(--text-muted);min-width:130px">${label}</span>
+           <span style="color:var(--text-heading);font-weight:500">${value}</span>
+         </div>`
+      : '';
+
     el.innerHTML = `
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+        ${infoRow('Дата народження', p.dob ? fmtDate(p.dob) + age : '')}
+        ${infoRow('Громадянство', p.nationality)}
+        ${infoRow('Команда', p.team_name)}
+        ${infoRow('Роль', activeContract?.role)}
+        ${infoRow('Зарплата', activeContract?.salary ? '$' + Number(activeContract.salary).toLocaleString() + '/міс' : '')}
+        ${infoRow('Контракт з', activeContract?.start_date ? fmtDate(activeContract.start_date) : '')}
+        ${infoRow('Контракт до', activeContract?.end_date ? fmtDate(activeContract.end_date) : activeContract ? 'безстроково' : '')}
+        ${infoRow('Статус контракту', activeContract?.status)}
+        ${p.bio ? infoRow('Біографія', esc(p.bio)) : ''}
+      </div>
       <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
         <div class="stat-tile"><span class="value">${sum.k}</span><span class="label">Kills</span></div>
         <div class="stat-tile"><span class="value">${sum.d}</span><span class="label">Deaths</span></div>
