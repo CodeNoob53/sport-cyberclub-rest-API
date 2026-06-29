@@ -1,4 +1,5 @@
 import { esc } from './dashboard.js';
+import { api } from '../main.js';
 
 // Рівні доступу
 const L = {
@@ -80,6 +81,25 @@ export async function renderDemo(container) {
         `).join('')}
       </div>
 
+      <!-- Жива перевірка доступу за ролями -->
+      <div class="card" style="padding:16px 20px;margin-bottom:20px">
+        <div style="font-size:14px;font-weight:600;margin-bottom:6px">
+          Жива перевірка доступу (окреме MySQL-з'єднання під роллю)
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+          Оберіть роль — сервер виконає <code>SELECT</code> до кількох таблиць окремим обліковим
+          записом MySQL (<code>/api/demo/role-check</code>) і поверне, де доступ дозволено, а де відхилено.
+        </div>
+        <div id="role-btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+          ${ROLES.map(r => `<button class="role-btn" data-role="${r.id}"
+              style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);cursor:pointer;font-size:13px">
+              ${r.icon} ${r.label}</button>`).join('')}
+        </div>
+        <div id="role-result" style="font-size:13px;color:var(--text-muted)">
+          Оберіть роль вище, щоб перевірити доступ.
+        </div>
+      </div>
+
       <!-- Таблиця -->
       <div class="card" style="padding:16px 20px">
         <div style="font-size:14px;font-weight:600;margin-bottom:14px">
@@ -125,4 +145,45 @@ export async function renderDemo(container) {
 
     </div>
   `;
+
+  // --- Жива перевірка доступу через /api/demo/role-check ---
+  const resultEl = container.querySelector('#role-result');
+  const btns = container.querySelectorAll('.role-btn');
+
+  async function checkRole(role) {
+    btns.forEach(b => {
+      b.style.outline = b.dataset.role === role ? '2px solid var(--accent)' : 'none';
+    });
+    resultEl.innerHTML = 'Перевірка…';
+    try {
+      const data = await api(`/demo/role-check?role=${encodeURIComponent(role)}`);
+      const rows = (data.results || []).map(r => `
+        <tr>
+          <td><code style="font-size:12px">${esc(r.table)}</code></td>
+          <td style="text-align:center">
+            ${r.access
+              ? '<span style="color:var(--accent);font-weight:700">✓ дозволено</span>'
+              : '<span style="color:var(--danger,#e5484d);font-weight:700">✕ відхилено</span>'}
+          </td>
+          <td style="color:var(--text-muted);font-size:11px">
+            ${r.access ? 'SELECT виконано' : esc(r.code || 'ACCESS_DENIED')}
+          </td>
+        </tr>`).join('');
+      resultEl.innerHTML = `
+        <div style="margin-bottom:8px">Активний обліковий запис MySQL:
+          <code>esports_${esc(role)}</code></div>
+        <div class="table-wrapper"><table>
+          <thead><tr><th>Таблиця</th><th style="text-align:center">Доступ</th><th>Деталі</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>`;
+    } catch (e) {
+      resultEl.innerHTML = `<span style="color:var(--danger,#e5484d)">Помилка: ${esc(e.message)}.</span>
+        <div style="margin-top:6px;font-size:12px;color:var(--text-muted)">
+          Переконайтеся, що у <code>.env</code> задано <code>ROLE_*_PASS</code> і користувачів
+          ролей створено (Розділ 4, Лістинги 4.2–4.9).</div>`;
+    }
+  }
+
+  btns.forEach(b => b.addEventListener('click', () => checkRole(b.dataset.role)));
+  checkRole('viewer'); // приклад одразу при відкритті
 }
